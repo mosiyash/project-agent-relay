@@ -35,6 +35,7 @@ export interface ReportSetting {
 
 export interface ResearchReport {
   summary: string;
+  confidence: "high" | "medium" | "low";
   files: ReportFile[];
   flow: string[];
   configuration: ReportSetting[];
@@ -43,6 +44,7 @@ export interface ResearchReport {
   project_specific_details: string[];
   risks: string[];
   unanswered_questions: string[];
+  suggested_follow_up_questions: string[];
 }
 
 export interface RunnerRequest {

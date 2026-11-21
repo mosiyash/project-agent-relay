@@ -5,6 +5,7 @@ import { parseReport } from "../src/report.js";
 
 const report = {
   summary: "Verified flow",
+  confidence: "high" as const,
   files: [{ path: "src/mail.ts", purpose: "Sends mail" }],
   flow: ["Request enters sender"],
   configuration: [{ name: "MAIL_PROVIDER", purpose: "Selects provider" }],
@@ -13,6 +14,7 @@ const report = {
   project_specific_details: [],
   risks: [],
   unanswered_questions: [],
+  suggested_follow_up_questions: ["Which retry paths are covered?"],
 };
 
 test("parses a direct structured report", () => {
@@ -23,7 +25,9 @@ test("normalizes a minimal answer profile without file analysis", () => {
   const result = parseReport(
     JSON.stringify({
       summary: "NotiSend is used.",
+      confidence: "medium",
       unanswered_questions: [],
+      suggested_follow_up_questions: [],
     }),
     16_384,
     "answer",
@@ -47,6 +51,11 @@ test("rejects malformed, oversized, and escaping reports", () => {
     (error: unknown) => error instanceof RelayError,
   );
   assert.throws(() => parseReport(JSON.stringify(report), 10), /exceeds/);
+  assert.throws(
+    () =>
+      parseReport(JSON.stringify({ ...report, confidence: "certain" }), 16_384),
+    /confidence must be one of/,
+  );
   assert.throws(
     () =>
       parseReport(

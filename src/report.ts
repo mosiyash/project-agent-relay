@@ -17,6 +17,11 @@ function text(value: unknown, label: string): string {
   return value;
 }
 
+function confidence(value: unknown): ResearchReport["confidence"] {
+  if (value === "high" || value === "medium" || value === "low") return value;
+  throw reportError("confidence must be one of: high, medium, low");
+}
+
 function strings(value: unknown, label: string): string[] {
   if (!Array.isArray(value)) throw reportError(`${label} must be an array`);
   return value.map((item, index) => text(item, `${label}[${index}]`));
@@ -53,6 +58,7 @@ export function validateReport(value: unknown): ResearchReport {
   const report = record(value, "report");
   return {
     summary: text(report.summary, "summary"),
+    confidence: confidence(report.confidence),
     files: files(report.files),
     flow: strings(report.flow, "flow"),
     configuration: settings(report.configuration),
@@ -70,6 +76,10 @@ export function validateReport(value: unknown): ResearchReport {
       report.unanswered_questions,
       "unanswered_questions",
     ),
+    suggested_follow_up_questions: strings(
+      report.suggested_follow_up_questions,
+      "suggested_follow_up_questions",
+    ),
   };
 }
 
@@ -77,6 +87,7 @@ function validateAnswerReport(value: unknown): ResearchReport {
   const report = record(value, "report");
   return {
     summary: text(report.summary, "summary"),
+    confidence: confidence(report.confidence),
     files: [],
     flow: [],
     configuration: [],
@@ -87,6 +98,10 @@ function validateAnswerReport(value: unknown): ResearchReport {
     unanswered_questions: strings(
       report.unanswered_questions,
       "unanswered_questions",
+    ),
+    suggested_follow_up_questions: strings(
+      report.suggested_follow_up_questions,
+      "suggested_follow_up_questions",
     ),
   };
 }

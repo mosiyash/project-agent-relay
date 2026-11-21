@@ -24,6 +24,9 @@ test("builds one read-only prompt with instructions and the report contract", ()
   assert.match(prompt, /"transferable_practices"/);
   assert.match(prompt, /facts verified in code from assumptions/i);
   assert.match(prompt, /Research profile: implementation/);
+  assert.match(prompt, /"confidence"/);
+  assert.match(prompt, /"suggested_follow_up_questions"/);
+  assert.match(prompt, /Do not investigate those questions automatically/);
   assert.match(prompt, /Any third-person reference to the target project/);
 });
 

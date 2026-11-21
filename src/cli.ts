@@ -31,7 +31,14 @@ import {
   writeRunRecord,
 } from "./storage.js";
 import type { RunRecord } from "./storage.js";
-import type { QueryProfile, ResearchReport, RunnerType } from "./types.js";
+import type {
+  QueryProfile,
+  ResearchReport,
+  RunnerProgressEvent,
+  RunnerType,
+} from "./types.js";
+
+const INITIAL_REPORT_MAX_BYTES = 32_768;
 
 interface AskOptions {
   project: string;
@@ -395,6 +402,13 @@ export async function main(args = process.argv.slice(2)): Promise<number> {
     );
 
     const runner = runnerFor(runnerType);
+    // Initial research should answer the question, not attempt an exhaustive project map.
+    const reportBudget = Math.min(
+      registry.defaults.maxReportBytes,
+      continuation
+        ? registry.defaults.maxReportBytes
+        : INITIAL_REPORT_MAX_BYTES,
+    );
     let sessionWrite = Promise.resolve();
     const progressStarted = Date.now();
     let progressStep = 0;
@@ -409,6 +423,36 @@ export async function main(args = process.argv.slice(2)): Promise<number> {
       value < 1_000
         ? String(value)
         : `${(value / 1_000).toFixed(1).replace(/\.0$/, "")}k`;
+    const onProgress =
+      followMode === "none"
+        ? undefined
+        : (event: RunnerProgressEvent) => {
+            if (event.kind === "start") {
+              process.stderr.write(`[${elapsed()}] ${event.message}\n`);
+              return;
+            }
+            if (event.kind === "heartbeat") {
+              if (followMode === "details") {
+                process.stderr.write(`[${elapsed()}] ${event.message}\n`);
+                return;
+              }
+              const idleSeconds = Math.floor(
+                (Date.now() - lastActivity) / 1_000,
+              );
+              process.stderr.write(
+                `[${elapsed()}] Working · step ${progressStep} · last activity ${idleSeconds}s ago · tokens in ${tokenCount(totalInputTokens)}, out ${tokenCount(totalOutputTokens)}\n`,
+              );
+              return;
+            }
+            lastActivity = Date.now();
+            if (["step-start", "step_start"].includes(event.eventType))
+              progressStep += 1;
+            totalInputTokens += event.inputTokens || 0;
+            totalOutputTokens += event.outputTokens || 0;
+            if (followMode === "details") {
+              process.stderr.write(`[${elapsed()}] ${event.message}\n`);
+            }
+          };
     const output = await runner.run({
       project,
       projectPath: realPath,
@@ -417,7 +461,7 @@ export async function main(args = process.argv.slice(2)): Promise<number> {
         : buildResearchPrompt(project, question, profile),
       timeoutMs: registry.defaults.timeoutMs,
       idleTimeoutMs: registry.defaults.idleTimeoutMs,
-      maxOutputBytes: Math.min(registry.defaults.maxReportBytes * 4, 4_194_304),
+      maxOutputBytes: Math.min(reportBudget * 4, 4_194_304),
       profile,
       ...(sessionId ? { sessionId } : {}),
       onSessionId: (capturedSessionId) => {
@@ -433,42 +477,12 @@ export async function main(args = process.argv.slice(2)): Promise<number> {
           () => undefined,
         );
       },
-      ...(followMode !== "none"
-        ? {
-            onProgress: (event) => {
-              if (event.kind === "start") {
-                process.stderr.write(`[${elapsed()}] ${event.message}\n`);
-                return;
-              }
-              if (event.kind === "heartbeat") {
-                if (followMode === "details") {
-                  process.stderr.write(`[${elapsed()}] ${event.message}\n`);
-                  return;
-                }
-                const idleSeconds = Math.floor(
-                  (Date.now() - lastActivity) / 1_000,
-                );
-                process.stderr.write(
-                  `[${elapsed()}] Working · step ${progressStep} · last activity ${idleSeconds}s ago · tokens in ${tokenCount(totalInputTokens)}, out ${tokenCount(totalOutputTokens)}\n`,
-                );
-                return;
-              }
-              lastActivity = Date.now();
-              if (["step-start", "step_start"].includes(event.eventType))
-                progressStep += 1;
-              totalInputTokens += event.inputTokens || 0;
-              totalOutputTokens += event.outputTokens || 0;
-              if (followMode === "details") {
-                process.stderr.write(`[${elapsed()}] ${event.message}\n`);
-              }
-            },
-          }
-        : {}),
+      ...(onProgress ? { onProgress } : {}),
     });
     await sessionWrite;
     let report: ResearchReport;
     try {
-      report = parseReport(output, registry.defaults.maxReportBytes, profile);
+      report = parseReport(output, reportBudget, profile);
     } catch (error) {
       if (
         !(error instanceof RelayError) ||
@@ -488,19 +502,13 @@ export async function main(args = process.argv.slice(2)): Promise<number> {
         prompt: buildReportRepairPrompt(profile),
         timeoutMs: Math.min(registry.defaults.timeoutMs, 120_000),
         idleTimeoutMs: Math.min(registry.defaults.idleTimeoutMs, 60_000),
-        maxOutputBytes: Math.min(
-          registry.defaults.maxReportBytes * 4,
-          4_194_304,
-        ),
+        maxOutputBytes: Math.min(reportBudget * 4, 4_194_304),
         profile,
         maxSteps: 2,
         sessionId: runRecord.sessionId,
+        ...(onProgress ? { onProgress } : {}),
       });
-      report = parseReport(
-        repairedOutput,
-        registry.defaults.maxReportBytes,
-        profile,
-      );
+      report = parseReport(repairedOutput, reportBudget, profile);
     }
     const reportPath = await saveReport(statePath, project.name, report);
     if (followMode !== "none")

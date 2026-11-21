@@ -170,7 +170,7 @@ export function buildOpenCodeConfig(
         description: "Read-only local project research for project-agent-relay",
         mode: "primary",
         steps:
-          maxSteps ?? { answer: 8, implementation: 20, transfer: 30 }[profile],
+          maxSteps ?? { answer: 6, implementation: 10, transfer: 14 }[profile],
         permission: {
           "*": "deny",
           read: readRules,
@@ -342,7 +342,7 @@ export class OpenCodeRunner implements Runner {
               message: `Still running; last event: ${lastEvent}`,
               eventType: lastEvent,
             }),
-          30_000,
+          Math.min(30_000, Math.floor(request.idleTimeoutMs / 2)),
         );
       }
       child.stdout.on("data", (chunk: Buffer) => {
@@ -400,6 +400,7 @@ export class FakeRunner implements Runner {
     request.onSessionId?.(request.sessionId || "fake_session");
     return JSON.stringify({
       summary: `Fake research result for ${request.project.name}`,
+      confidence: "low",
       files: [],
       flow: [],
       configuration: [],
@@ -408,6 +409,7 @@ export class FakeRunner implements Runner {
       project_specific_details: [],
       risks: [],
       unanswered_questions: ["The fake runner does not inspect project files."],
+      suggested_follow_up_questions: [],
     });
   }
 }

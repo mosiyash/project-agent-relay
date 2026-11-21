@@ -88,8 +88,8 @@ test("sets a profile-specific model step limit", () => {
   const transfer = JSON.parse(buildOpenCodeConfig({}, "transfer")) as {
     agent: { "relay-research": { steps: number } };
   };
-  assert.equal(answer.agent["relay-research"].steps, 8);
-  assert.equal(transfer.agent["relay-research"].steps, 30);
+  assert.equal(answer.agent["relay-research"].steps, 6);
+  assert.equal(transfer.agent["relay-research"].steps, 14);
 });
 
 test("turns process start failures into a runner error", async () => {

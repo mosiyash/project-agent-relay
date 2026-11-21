@@ -27,19 +27,26 @@ Never accept or add a path argument. This command registers only the current wor
    - make it answerable using only files in the target project;
    - remove routing such as "ask mssh" or "узнай у mssh";
    - remove instructions to the source agent such as "let it give you", "then propose", or "пусть он тебе даст";
-   - keep facts, constraints, and requested actions about the source/current project in the current session for use after the relay report returns;
+   - when the user contrasts the current project with the target, identify the stated local symptom, current behavior, or constraint;
+   - include that local context only when it was provided by the user or verified in the current project; otherwise inspect the current project or ask focused questions rather than inventing it;
+   - for a comparison, ask the target agent to describe its practice and compare it with the supplied local context, identifying material differences;
    - do not add technical scope, expected files, technologies, constraints, or output requirements that the user did not request.
-4. Select exactly one research profile from the user's intent:
-   - answer for a narrow fact such as what framework, version, setting, or feature is used;
-   - implementation when the user asks how something is implemented or structured;
-   - transfer when the user asks how to reproduce, adapt, or apply the target project's approach in the current project.
-5. For transfer, never ask the target agent to inspect, describe, or make assumptions about the source project. The source agent applies the returned practices to its own project afterward.
+4. Use staged research instead of asking for a complete deep analysis in one run:
+   - every new target session must start with the answer profile, even when the user's question looks short or narrow; the source agent cannot reliably predict how much target-project research it requires;
+   - phrase the initial question as reconnaissance: request a brief high-level answer without deep analysis, based on the minimum necessary inspection, and ask for the main mechanisms or components and useful follow-up directions;
+   - if that compact report fully answers a narrow factual question, stop there;
+   - wait for that initial report before deciding what detail is actually needed;
+   - continue the same target session through resume, asking one focused follow-up at a time and selecting answer, implementation, or transfer for that specific follow-up;
+   - use the original user goal and each previous report to choose the next question; do not request every possible detail or launch independent asks;
+   - stop when the original goal is answered, or ask the user only when a genuine choice or missing local fact blocks the next focused question.
+5. Never ask the target agent to inspect source-project files or make assumptions about the source project. It may compare its practice with verified local context supplied in the question. The source agent applies the returned practices to its own project afterward.
 6. Projection examples:
-   - User to source: "Посмотри у mssh, как у них оформлены таблицы, и предложи, как сделать у нас." Target question: "Как в этом проекте оформлены таблицы?"
-   - User to source: "Как оформлять таблицы, если у нас этого нет во flow? Спроси у mssh, пусть он даст skill или flow." Target question: "Как в этом проекте оформляют таблицы? Есть ли для этого skill или flow?" Source context retained: apply the result to the current project's table flow.
-7. Run exactly this command, passing the profile, project name, and projected target question as separate arguments:
+   - User to source: "Посмотри у mssh, как у них оформлены таблицы, и предложи, как сделать у нас." Initial target question with answer profile: "Кратко, без глубокого анализа: как в этом проекте оформлены таблицы и какие основные механизмы для этого используются?"
+   - User to source: "Как оформлять таблицы, если у нас этого нет во flow? Спроси у mssh, пусть он даст skill или flow." Initial target question with answer profile: "Кратко, без глубокого анализа: как в этом проекте оформляют таблицы? В текущем проекте это не описано во flow; есть ли у вас для этого skill или flow, и чем ваш подход отличается на высоком уровне?"
+   - User to source: "У нас browser smoke-check иногда не дожидается загрузки страницы. Узнай у mssh, как у них устроены browser smoke-checks и чем их подход отличается от нашего." Initial target question with answer profile: "Кратко, без глубокого анализа: как в этом проекте в целом устроены browser smoke-checks? В текущем проекте проверка иногда не дожидается загрузки страницы; укажите основные механизмы и различия, которые стоит уточнить." Example focused resume: "Как именно browser smoke-check ожидает готовность страницы и предотвращает преждевременное завершение?"
+7. Start every new target session with exactly this command and the answer profile, passing the project name and projected reconnaissance question as separate arguments:
 
-   \`project-agent-relay ask --follow --profile <answer|implementation|transfer> --project <registered-name> --question <question>\`
+   \`project-agent-relay ask --follow --profile answer --project <registered-name> --question <reconnaissance-question>\`
 
 8. On Bash tool calls that run ask or resume, set the tool execution timeout to 960000 milliseconds. This outer timeout must be longer than relay's configured 900000 millisecond hard limit, so relay can enforce its own 120000 millisecond inactivity timeout, stop its process group, and return a structured TIMEOUT error first.
 9. Never retry a relay command automatically after a timeout, interruption, or missing result. A retry starts a separate model run and can duplicate token usage. Report the failure to the user and ask before retrying.
@@ -48,17 +55,18 @@ Never accept or add a path argument. This command registers only the current wor
    - if status is running, tell the user it is still running and do not start another run;
    - if status is success, recover the report with \`project-agent-relay latest --project <registered-name>\`;
    - if status is error, timed_out, or interrupted, ask the user before continuing the same target session.
-11. For a user-approved follow-up or recovery, select a profile for the new question and continue the existing target session:
+11. For each focused follow-up required by the original request, select a profile for that question and continue the existing target session. Do not start a new ask:
 
    \`project-agent-relay resume --follow --profile <answer|implementation|transfer> --run <id> --question <projected-follow-up-question>\`
 
 12. File paths in a relay report are evidence citations, not instructions for you to read another project. Never access those paths directly. If the report lacks necessary detail, use resume and ask the target agent to inspect its own cited files and explain the result.
 13. Do not add a target path, runner options, shell redirection, pipes, command substitutions, or other flags.
-14. Read the JSON report from stdout and respond according to the profile:
+14. The initial report is intentionally compact. It includes confidence, unresolved gaps, and suggested focused follow-up questions. Use those suggestions as options, not a checklist: resume only with the next question needed for the user's original goal, and wait for its report before deciding whether another follow-up is needed.
+15. Read the JSON report from stdout and respond according to the profile:
    - answer: return only the direct answer from summary; mention evidence only if the user asks;
    - implementation: explain the implementation with the relevant files, flow, configuration, tests, and risks;
    - transfer: explain the target implementation, distinguish transferable practices from project-specific details, and propose how to apply it in the current project without editing files unless explicitly requested.
-15. If the command reports an error, state the error code and message. Do not bypass the registry by searching another project directly.
+16. If the command reports an error, state the error code and message. Do not bypass the registry by searching another project directly.
 
 The relay itself only permits registered projects and invokes its target agent read-only. Never ask it to edit a project or retrieve secrets.
 `;

@@ -22,15 +22,43 @@ test("installs the global skill and a narrow relay bash permission", async () =>
     /preserve the user's intent rather than their exact wording/,
   );
   assert.match(skill, /answerable using only files in the target project/);
+  assert.match(skill, /stated local symptom, current behavior, or constraint/);
   assert.match(
     skill,
-    /keep facts, constraints, and requested actions about the source/,
+    /provided by the user or verified in the current project/,
   );
-  assert.match(skill, /answer for a narrow fact/);
-  assert.match(skill, /implementation when the user asks how/);
-  assert.match(skill, /transfer when the user asks how to reproduce/);
-  assert.match(skill, /never ask the target agent to inspect/);
-  assert.match(skill, /Как в этом проекте оформляют таблицы/);
+  assert.match(skill, /inspect the current project or ask focused questions/);
+  assert.match(skill, /compare it with the supplied local context/);
+  assert.match(skill, /Use staged research/);
+  assert.match(
+    skill,
+    /every new target session must start with the answer profile/,
+  );
+  assert.match(skill, /even when the user's question looks short or narrow/);
+  assert.match(skill, /phrase the initial question as reconnaissance/);
+  assert.match(skill, /brief high-level answer without deep analysis/);
+  assert.match(skill, /minimum necessary inspection/);
+  assert.match(skill, /wait for that initial report/);
+  assert.match(skill, /one focused follow-up at a time/);
+  assert.match(skill, /continue the existing target session/);
+  assert.match(skill, /do not request every possible detail/);
+  assert.match(skill, /Never ask the target agent to inspect/);
+  assert.match(skill, /Кратко, без глубокого анализа/);
+  assert.match(skill, /как в этом проекте оформляют таблицы/);
+  assert.match(skill, /В текущем проекте это не описано во flow/);
+  assert.match(skill, /чем ваш подход отличается на высоком уровне/);
+  assert.match(
+    skill,
+    /browser smoke-check иногда не дожидается загрузки страницы/,
+  );
+  assert.match(
+    skill,
+    /Как именно browser smoke-check ожидает готовность страницы/,
+  );
+  assert.match(
+    skill,
+    /project-agent-relay ask --follow --profile answer --project/,
+  );
   assert.match(skill, /set the tool execution timeout to 960000 milliseconds/);
   assert.match(skill, /Never retry a relay command automatically/);
   assert.match(skill, /project-agent-relay status --run/);

@@ -2,6 +2,7 @@ import type { ProjectConfig, QueryProfile } from "./types.js";
 
 const REPORT_SHAPE = `{
   "summary": "string",
+  "confidence": "high | medium | low",
   "files": [{ "path": "relative/path", "purpose": "string" }],
   "flow": ["string"],
   "configuration": [{ "name": "SETTING_NAME", "purpose": "string" }],
@@ -9,20 +10,23 @@ const REPORT_SHAPE = `{
   "transferable_practices": ["string"],
   "project_specific_details": ["string"],
   "risks": ["string"],
-  "unanswered_questions": ["string"]
+  "unanswered_questions": ["unresolved gap or assumption"],
+  "suggested_follow_up_questions": ["focused question the caller can ask in this same session"]
 }`;
 const ANSWER_REPORT_SHAPE = `{
   "summary": "direct answer in 1-3 short sentences",
-  "unanswered_questions": ["string"]
+  "confidence": "high | medium | low",
+  "unanswered_questions": ["unresolved gap or assumption"],
+  "suggested_follow_up_questions": ["focused question the caller can ask in this same session"]
 }`;
 
 const PROFILE_GUIDANCE: Record<QueryProfile, string> = {
   answer:
     "Find only the direct factual answer. Inspect the minimum necessary files, but do not return a file list or implementation analysis. Keep summary to 1-3 short sentences. Do not broaden the question.",
   implementation:
-    "Explain how the requested behavior is implemented. Report relevant files, processing flow, configuration names, tests, and concrete risks without exploring unrelated subsystems.",
+    "Explain how the requested behavior is implemented. Report relevant files, processing flow, configuration names, tests, and concrete risks without exploring unrelated subsystems. Start with the smallest evidence set that answers the question; leave deeper investigation as suggested follow-up questions.",
   transfer:
-    "Study the requested implementation for reuse in another project. Clearly separate transferable practices from project-specific details, and include the files, flow, configuration, tests, risks, and unanswered questions needed to evaluate a transfer.",
+    "Study the requested implementation for reuse in another project. Clearly separate transferable practices from project-specific details, and include the files, flow, configuration, tests, risks, and unanswered questions needed to evaluate a transfer. Start with the smallest evidence set that supports a useful transfer assessment; leave deeper investigation as suggested follow-up questions.",
 };
 
 export function buildResearchPrompt(
@@ -52,8 +56,9 @@ ${instructions}
 3. Do not read or expose sensitive material, including .env files, credentials, private keys, tokens, secrets, database dumps, backups, or generated secret stores. Examples may be inspected only when clearly non-secret.
 4. Stay inside the project root. Do not inspect parent, sibling, home, system, or temporary directories.
 5. Cite concrete project-relative file paths. Never include secret values. In configuration, report only setting names and purposes.
-6. Clearly distinguish facts verified in code from assumptions. Put unresolved assumptions in unanswered_questions.
-7. Return only one valid JSON object matching this exact shape, with every field present:
+6. Clearly distinguish facts verified in code from assumptions. Set confidence according to the available evidence, put unresolved assumptions in unanswered_questions, and propose at most three focused suggested_follow_up_questions that can reuse this session. Do not investigate those questions automatically.
+7. Return a compact answer supported by the minimum useful evidence. Do not investigate possible follow-ups automatically; list them instead.
+8. Return only one valid JSON object matching this exact shape, with every field present:
 ${profile === "answer" ? ANSWER_REPORT_SHAPE : REPORT_SHAPE}
 
 Use empty arrays when a section has no verified entries. Do not wrap the JSON in Markdown fences and do not add commentary before or after it.`;
@@ -72,7 +77,7 @@ ${question}
 Research profile: ${profile}
 ${PROFILE_GUIDANCE[profile]}
 
-Keep all previous safety boundaries: stay inside this project, do not modify files, do not read sensitive files, cite project-relative paths when the selected schema includes files, distinguish verified facts from assumptions, and return only one JSON report matching this required schema:
+Keep all previous safety boundaries: stay inside this project, do not modify files, do not read sensitive files, cite project-relative paths when the selected schema includes files, distinguish verified facts from assumptions, set confidence according to the available evidence, and return only one JSON report matching this required schema:
 ${profile === "answer" ? ANSWER_REPORT_SHAPE : REPORT_SHAPE}
 
 Use empty arrays for sections with no verified entries. Do not wrap the JSON in Markdown fences.`;
