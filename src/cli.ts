@@ -12,7 +12,10 @@ import {
   resolveProfileRecommendation,
 } from "./config.js";
 import { RelayError } from "./errors.js";
-import { installOpenCodeSkill } from "./opencode-skill.js";
+import {
+  checkOpenCodeIntegration,
+  installOpenCodeSkill,
+} from "./opencode-skill.js";
 import {
   buildContinuationPrompt,
   buildReportRepairPrompt,
@@ -74,8 +77,30 @@ function usage(): string {
   project-agent-relay latest --project <name> [--config <file>]
   project-agent-relay register --project <name> [--config <file>]
   project-agent-relay install-opencode-skill [--force]
+  project-agent-relay doctor-opencode
 
 The default registry is ${defaultConfigPath()}`;
+}
+
+async function packageVersion(): Promise<string> {
+  const packagePath = fileURLToPath(
+    new URL("../../package.json", import.meta.url),
+  );
+  const manifest = JSON.parse(await readFile(packagePath, "utf8")) as {
+    name?: unknown;
+    version?: unknown;
+  };
+  if (
+    manifest.name !== "project-agent-relay" ||
+    typeof manifest.version !== "string"
+  ) {
+    throw new RelayError(
+      "INTERNAL",
+      "invalid project-agent-relay package identity",
+      1,
+    );
+  }
+  return manifest.version;
 }
 
 export function parseRegisterArguments(
@@ -297,6 +322,32 @@ export async function main(args = process.argv.slice(2)): Promise<number> {
         `Allowed relay lifecycle commands in ${result.configPath}\n`,
       );
       return 0;
+    }
+    if (args[0] === "doctor-opencode") {
+      if (args.length !== 1) throw new RelayError("USAGE", usage(), 2);
+      let result;
+      try {
+        result = await checkOpenCodeIntegration(await packageVersion());
+      } catch (error) {
+        result = {
+          schema: 1 as const,
+          component: "project-agent-relay" as const,
+          version: "unknown",
+          status: "error" as const,
+          skill: { status: "invalid" as const, path: "" },
+          permissions: {
+            status: "invalid" as const,
+            path: "",
+            missing: [],
+          },
+          error: {
+            code: "CHECK_FAILED",
+            message: error instanceof Error ? error.message : String(error),
+          },
+        };
+      }
+      process.stdout.write(`${JSON.stringify(result, null, 2)}\n`);
+      return result.status === "ok" ? 0 : 1;
     }
     if (args[0] === "register") {
       const registration = parseRegisterArguments(args);

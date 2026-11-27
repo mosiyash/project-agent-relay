@@ -4,7 +4,10 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import test from "node:test";
 import { RelayError } from "../src/errors.js";
-import { installOpenCodeSkill } from "../src/opencode-skill.js";
+import {
+  checkOpenCodeIntegration,
+  installOpenCodeSkill,
+} from "../src/opencode-skill.js";
 
 test("installs the global skill and a narrow relay bash permission", async () => {
   const configHome = await mkdtemp(path.join(tmpdir(), "relay-skill-"));
@@ -121,5 +124,93 @@ test("refuses to rewrite JSONC comments", async () => {
   await assert.rejects(
     installOpenCodeSkill({ configHome }),
     (error: unknown) => error instanceof RelayError && error.code === "CONFIG",
+  );
+});
+
+test("checks commented JSONC and refreshes only a stale skill", async () => {
+  const configHome = await mkdtemp(path.join(tmpdir(), "relay-skill-"));
+  const installed = await installOpenCodeSkill({ configHome });
+  const commentedConfig = `{
+  // Relay permissions are maintained manually.
+  "permission": {
+    "bash": {
+      "project-agent-relay ask *": "allow",
+      "project-agent-relay resume *": "allow",
+      "project-agent-relay status *": "allow",
+      "project-agent-relay latest *": "allow",
+      "project-agent-relay register --project *": "allow",
+    },
+  },
+}
+`;
+  await writeFile(installed.configPath, commentedConfig);
+  await writeFile(installed.skillPath, "stale\n");
+
+  const stale = await checkOpenCodeIntegration("0.1.0", { configHome });
+  assert.equal(stale.status, "warning");
+  assert.equal(stale.permissions.status, "ok");
+  await installOpenCodeSkill({ configHome, force: true });
+
+  assert.equal(await readFile(installed.configPath, "utf8"), commentedConfig);
+  assert.equal(
+    (await checkOpenCodeIntegration("0.1.0", { configHome })).status,
+    "ok",
+  );
+});
+
+test("reports invalid configuration as structured diagnostic state", async () => {
+  const configHome = await mkdtemp(path.join(tmpdir(), "relay-skill-"));
+  const installed = await installOpenCodeSkill({ configHome });
+  await writeFile(installed.configPath, "{ invalid\n");
+
+  const result = await checkOpenCodeIntegration("0.1.0", { configHome });
+  assert.equal(result.status, "error");
+  assert.equal(result.permissions.status, "invalid");
+});
+
+test("reports a healthy installed OpenCode integration", async () => {
+  const configHome = await mkdtemp(path.join(tmpdir(), "relay-skill-"));
+  await installOpenCodeSkill({ configHome });
+
+  const result = await checkOpenCodeIntegration("0.1.0", { configHome });
+  assert.equal(result.status, "ok");
+  assert.equal(result.skill.status, "ok");
+  assert.equal(result.permissions.status, "ok");
+  assert.deepEqual(result.permissions.missing, []);
+  assert.equal(result.remediation, undefined);
+});
+
+test("reports stale skill and missing permissions with remediation", async () => {
+  const configHome = await mkdtemp(path.join(tmpdir(), "relay-skill-"));
+  const installed = await installOpenCodeSkill({ configHome });
+  await writeFile(installed.skillPath, "stale skill\n");
+
+  const stale = await checkOpenCodeIntegration("0.1.0", { configHome });
+  assert.equal(stale.status, "warning");
+  assert.equal(stale.skill.status, "stale");
+  assert.equal(
+    stale.remediation,
+    "project-agent-relay install-opencode-skill --force",
+  );
+
+  await writeFile(installed.configPath, "{}\n");
+  const missingPermissions = await checkOpenCodeIntegration("0.1.0", {
+    configHome,
+  });
+  assert.equal(missingPermissions.status, "error");
+  assert.equal(missingPermissions.permissions.status, "missing");
+  assert.equal(missingPermissions.permissions.missing.length, 5);
+});
+
+test("reports a missing OpenCode integration without mutating config", async () => {
+  const configHome = await mkdtemp(path.join(tmpdir(), "relay-skill-"));
+  const result = await checkOpenCodeIntegration("0.1.0", { configHome });
+
+  assert.equal(result.status, "error");
+  assert.equal(result.skill.status, "missing");
+  assert.equal(result.permissions.status, "missing");
+  assert.equal(
+    result.remediation,
+    "project-agent-relay install-opencode-skill",
   );
 });

@@ -28,9 +28,20 @@ npm link
 project-agent-relay install-opencode-skill
 ```
 
-Команда создаёт `~/.config/opencode/skills/project-agent-relay/SKILL.md` и добавляет в `~/.config/opencode/opencode.json(c)` узкие `bash`-правила только для lifecycle-команд `project-agent-relay ask|resume|status|latest` и `register --project`. Существующий skill не заменяется без `--force`. Если `opencode.jsonc` содержит комментарии, installer намеренно откажется его перезаписывать; добавьте правила вручную или удалите комментарии перед повторным запуском.
+Команда создаёт `~/.config/opencode/skills/project-agent-relay/SKILL.md` и добавляет в `~/.config/opencode/opencode.json(c)` узкие `bash`-правила только для lifecycle-команд `project-agent-relay ask|resume|status|latest` и `register --project`. Существующий skill не заменяется без `--force`. Commented `opencode.jsonc` разбирается read-only: если нужные permissions уже присутствуют, installer сохраняет config byte-for-byte и может обновить только skill; если правил не хватает, он откажется переписывать комментарии и попросит добавить permissions вручную.
 
 После установки перезапустите OpenCode: global skills и конфигурация загружаются только при старте. В другом проекте можно сказать агенту: «Узнай в CRM, как реализована доставка транзакционных писем». Skill направит его к зарегистрированному проекту через relay, а не к прямому чтению чужого каталога.
+
+Проверить integration без изменения файлов:
+
+```bash
+project-agent-relay doctor-opencode
+```
+
+Команда всегда печатает JSON со `schema`, package identity/version, состоянием
+global skill и обязательных permissions. Для полностью актуальной integration
+она завершается с кодом `0`; missing, stale или invalid состояние возвращает
+ненулевой код и точную remediation-команду.
 
 ## Конфигурация
 

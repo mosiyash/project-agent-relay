@@ -1,9 +1,17 @@
 import { access, mkdir, readFile, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import path from "node:path";
+import { parse as parseJsonc, type ParseError } from "jsonc-parser";
 import { configError } from "./errors.js";
 
 const SKILL_NAME = "project-agent-relay";
+const REQUIRED_BASH_PERMISSIONS = {
+  "project-agent-relay ask *": "allow",
+  "project-agent-relay resume *": "allow",
+  "project-agent-relay status *": "allow",
+  "project-agent-relay latest *": "allow",
+  "project-agent-relay register --project *": "allow",
+} as const;
 const SKILL_CONTENT = `---
 name: project-agent-relay
 description: Use ONLY when the user asks to research or obtain information from another registered local project. Calls project-agent-relay with a project name from the local registry and returns its read-only report.
@@ -81,6 +89,23 @@ export interface InstalledOpenCodeSkill {
   configPath: string;
 }
 
+export interface OpenCodeIntegrationCheck {
+  schema: 1;
+  component: "project-agent-relay";
+  version: string;
+  status: "ok" | "warning" | "error";
+  skill: {
+    status: "ok" | "missing" | "stale" | "invalid";
+    path: string;
+  };
+  permissions: {
+    status: "ok" | "missing" | "invalid";
+    path: string;
+    missing: string[];
+  };
+  remediation?: string;
+}
+
 function directoryFor(options: InstallOpenCodeSkillOptions): string {
   return (
     options.configHome ||
@@ -91,6 +116,41 @@ function directoryFor(options: InstallOpenCodeSkillOptions): string {
 
 function hasJsoncComments(source: string): boolean {
   return /(^|[^:])\/\/|\/\*/m.test(source);
+}
+
+function parseConfig(
+  source: string,
+  configPath: string,
+): Record<string, unknown> {
+  const errors: ParseError[] = [];
+  const value = parseJsonc(source, errors, {
+    allowTrailingComma: true,
+    disallowComments: false,
+  }) as unknown;
+  if (
+    errors.length > 0 ||
+    !value ||
+    typeof value !== "object" ||
+    Array.isArray(value)
+  ) {
+    throw configError(`cannot parse ${configPath} as JSONC`);
+  }
+  return value as Record<string, unknown>;
+}
+
+function missingPermissions(config: Record<string, unknown>): string[] {
+  const permission = config.permission;
+  const bash =
+    permission && typeof permission === "object" && !Array.isArray(permission)
+      ? (permission as Record<string, unknown>).bash
+      : undefined;
+  if (!bash || typeof bash !== "object" || Array.isArray(bash)) {
+    return Object.keys(REQUIRED_BASH_PERMISSIONS);
+  }
+  const rules = bash as Record<string, unknown>;
+  return Object.entries(REQUIRED_BASH_PERMISSIONS)
+    .filter(([pattern, action]) => rules[pattern] !== action)
+    .map(([pattern]) => pattern);
 }
 
 async function existingConfigPath(opencodePath: string): Promise<string> {
@@ -107,19 +167,13 @@ async function existingConfigPath(opencodePath: string): Promise<string> {
 }
 
 function mergePermission(source: string, configPath: string): string {
+  const config = parseConfig(source, configPath);
+  const missing = missingPermissions(config);
   if (hasJsoncComments(source)) {
+    if (missing.length === 0) return source;
     throw configError(
-      `cannot safely update ${configPath} because it contains JSONC comments; add the bash permission manually`,
+      `cannot safely update ${configPath} because it contains JSONC comments; add the missing bash permissions manually`,
     );
-  }
-  let config: Record<string, unknown>;
-  try {
-    const value = JSON.parse(source) as unknown;
-    if (!value || typeof value !== "object" || Array.isArray(value))
-      throw new Error("not an object");
-    config = value as Record<string, unknown>;
-  } catch (error) {
-    throw configError(`cannot parse ${configPath} as JSON`, { cause: error });
   }
   const permission = config.permission;
   if (
@@ -142,14 +196,76 @@ function mergePermission(source: string, configPath: string): string {
   }
   const bashRules = {
     ...(bash as Record<string, string> | undefined),
-    "project-agent-relay ask *": "allow",
-    "project-agent-relay resume *": "allow",
-    "project-agent-relay status *": "allow",
-    "project-agent-relay latest *": "allow",
-    "project-agent-relay register --project *": "allow",
+    ...REQUIRED_BASH_PERMISSIONS,
   };
   config.permission = { ...permissions, bash: bashRules };
   return `${JSON.stringify(config, null, 2)}\n`;
+}
+
+export async function checkOpenCodeIntegration(
+  version: string,
+  options: Pick<InstallOpenCodeSkillOptions, "configHome"> = {},
+): Promise<OpenCodeIntegrationCheck> {
+  const opencodePath = path.join(directoryFor(options), "opencode");
+  const skillPath = path.join(opencodePath, "skills", SKILL_NAME, "SKILL.md");
+  const configPath = await existingConfigPath(opencodePath);
+
+  let skillStatus: OpenCodeIntegrationCheck["skill"]["status"] = "missing";
+  try {
+    const installed = await readFile(skillPath, "utf8");
+    skillStatus = installed === SKILL_CONTENT ? "ok" : "stale";
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== "ENOENT") {
+      skillStatus = "invalid";
+    }
+  }
+
+  let permissionStatus: OpenCodeIntegrationCheck["permissions"]["status"] =
+    "missing";
+  let missing = Object.keys(REQUIRED_BASH_PERMISSIONS);
+  try {
+    const source = await readFile(configPath, "utf8");
+    try {
+      const config = parseConfig(source, configPath);
+      missing = missingPermissions(config);
+      permissionStatus = missing.length === 0 ? "ok" : "missing";
+    } catch {
+      permissionStatus = "invalid";
+    }
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== "ENOENT") {
+      permissionStatus = "invalid";
+    }
+  }
+
+  const status =
+    skillStatus === "missing" ||
+    skillStatus === "invalid" ||
+    permissionStatus !== "ok"
+      ? "error"
+      : skillStatus === "stale"
+        ? "warning"
+        : "ok";
+  const result: OpenCodeIntegrationCheck = {
+    schema: 1,
+    component: "project-agent-relay",
+    version,
+    status,
+    skill: { status: skillStatus, path: skillPath },
+    permissions: {
+      status: permissionStatus,
+      path: configPath,
+      missing,
+    },
+  };
+  if (
+    status !== "ok" &&
+    skillStatus !== "invalid" &&
+    permissionStatus !== "invalid"
+  ) {
+    result.remediation = `project-agent-relay install-opencode-skill${skillStatus === "stale" ? " --force" : ""}`;
+  }
+  return result;
 }
 
 export async function installOpenCodeSkill(
