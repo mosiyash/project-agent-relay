@@ -10,8 +10,18 @@ import {
 } from "node:fs/promises";
 import { homedir } from "node:os";
 import path from "node:path";
+import {
+  resolveConfiguredDepth,
+  type CapabilityDepth,
+  type CapabilityResolution,
+} from "opencode-capability-profiles";
 import { configError, projectError, RelayError } from "./errors.js";
-import type { ProjectConfig, RegistryConfig, RunnerType } from "./types.js";
+import type {
+  ProjectConfig,
+  QueryProfile,
+  RegistryConfig,
+  RunnerType,
+} from "./types.js";
 
 const PROJECT_NAME = /^[a-z0-9][a-z0-9_-]{0,63}$/;
 const RUNNERS = new Set<RunnerType>(["opencode", "fake"]);
@@ -25,6 +35,29 @@ const DEFAULT_REGISTRY = {
     maxReportBytes: 262_144,
   },
 };
+const PROFILE_DEPTHS: Record<QueryProfile, CapabilityDepth> = {
+  answer: "light",
+  implementation: "standard",
+  transfer: "deep",
+};
+
+export function capabilityDepthForProfile(
+  profile: QueryProfile,
+): CapabilityDepth {
+  return PROFILE_DEPTHS[profile];
+}
+
+export function resolveProfileRecommendation(
+  profile: QueryProfile,
+  projectRoot: string,
+  homeDir?: string,
+): CapabilityResolution {
+  return resolveConfiguredDepth({
+    depth: capabilityDepthForProfile(profile),
+    projectRoot,
+    ...(homeDir ? { homeDir } : {}),
+  }).resolution;
+}
 
 export function isProjectName(value: string): boolean {
   return PROJECT_NAME.test(value);

@@ -120,9 +120,23 @@ project-agent-relay resume --follow --profile answer \
 
 `--profile` управляет формой и стоимостью исследования, не изменяя исходный вопрос:
 
-- `answer`: конкретный факт, до 8 model steps; target возвращает только `summary` и `unanswered_questions`, без списка файлов и разбора механизма;
-- `implementation`: разбор реализации, flow, конфигурации, тестов и рисков, до 20 model steps; это значение по умолчанию для прямого CLI-вызова;
-- `transfer`: полный разбор для переноса с разделением переносимых практик и project-specific деталей, до 30 model steps.
+- `answer`: конкретный факт, до 6 model steps; target возвращает только `summary` и `unanswered_questions`, без списка файлов и разбора механизма;
+- `implementation`: разбор реализации, flow, конфигурации, тестов и рисков, до 10 model steps; это значение по умолчанию для прямого CLI-вызова;
+- `transfer`: полный разбор для переноса с разделением переносимых практик и project-specific деталей, до 14 model steps.
+
+## Advisory capability profiles
+
+Relay uses `opencode-capability-profiles` version `0.1.0`. It maps relay query
+profiles to capability depths as follows: `answer` → `light`, `implementation`
+→ `standard`, and `transfer` → `deep`.
+
+The shared resolver reads optional global
+`~/.config/opencode/capability-profiles.json` and target-project
+`.opencode/capability-profiles.json` mappings. A project mapping takes
+precedence over a global mapping. The resolved target is advisory context for
+the target agent only; relay never changes models from these mappings.
+`runner.model`, when configured in the registry, remains the sole explicit
+executable override and is passed to OpenCode as `--model`.
 
 Global skill ведёт исследование поэтапно. Каждый новый target-сеанс начинается с `answer`, даже если исходный вопрос выглядит коротким: source-агент не может заранее знать, насколько обширным окажется исследование внутри target project. Первый вопрос явно запрашивает краткую разведку без глубокого анализа, с минимально необходимой проверкой и перечнем основных механизмов или направлений для уточнения. Если краткого ответа недостаточно, source-агент ждёт его завершения и продолжает тот же сеанс через `resume`, задавая по одному сфокусированному вопросу с подходящим профилем. Следующий вопрос выбирается по исходной цели и предыдущему ответу; возможные уточнения не запускаются все сразу.
 

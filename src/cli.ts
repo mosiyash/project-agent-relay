@@ -9,6 +9,7 @@ import {
   loadRegistry,
   registerCurrentProject,
   resolveAllowedProject,
+  resolveProfileRecommendation,
 } from "./config.js";
 import { RelayError } from "./errors.js";
 import { installOpenCodeSkill } from "./opencode-skill.js";
@@ -274,6 +275,13 @@ function parseLatestOptions(
   };
 }
 
+export function resolveCliProfileRecommendation(
+  profile: QueryProfile,
+  projectRoot: string,
+) {
+  return resolveProfileRecommendation(profile, projectRoot);
+}
+
 export async function main(args = process.argv.slice(2)): Promise<number> {
   let runRecord: RunRecord | undefined;
   let runnerType: RunnerType | undefined;
@@ -382,6 +390,7 @@ export async function main(args = process.argv.slice(2)): Promise<number> {
       registry,
       requestedProject,
     );
+    const recommendation = resolveCliProfileRecommendation(profile, realPath);
     runnerType = project.runner.type;
     if (
       runRecord &&
@@ -463,6 +472,7 @@ export async function main(args = process.argv.slice(2)): Promise<number> {
       idleTimeoutMs: registry.defaults.idleTimeoutMs,
       maxOutputBytes: Math.min(reportBudget * 4, 4_194_304),
       profile,
+      recommendation,
       ...(sessionId ? { sessionId } : {}),
       onSessionId: (capturedSessionId) => {
         if (!runRecord) return;
@@ -504,6 +514,7 @@ export async function main(args = process.argv.slice(2)): Promise<number> {
         idleTimeoutMs: Math.min(registry.defaults.idleTimeoutMs, 60_000),
         maxOutputBytes: Math.min(reportBudget * 4, 4_194_304),
         profile,
+        recommendation,
         maxSteps: 2,
         sessionId: runRecord.sessionId,
         ...(onProgress ? { onProgress } : {}),

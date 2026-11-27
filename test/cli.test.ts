@@ -9,6 +9,7 @@ import {
   parseArguments,
   parseRegisterArguments,
   parseResumeArguments,
+  resolveCliProfileRecommendation,
 } from "../src/cli.js";
 
 test("recognizes a globally linked CLI symlink as the main module", async () => {
@@ -101,6 +102,23 @@ test("defaults to implementation and rejects unknown profiles", () => {
       ]),
     /invalid profile/,
   );
+});
+
+test("resolves each CLI profile through the shared advisory mapping", () => {
+  assert.deepEqual(resolveCliProfileRecommendation("answer", "/srv/crm"), {
+    depth: "light",
+    source: "current",
+    advisory: true,
+  });
+  assert.deepEqual(
+    resolveCliProfileRecommendation("implementation", "/srv/crm"),
+    { depth: "standard", source: "current", advisory: true },
+  );
+  assert.deepEqual(resolveCliProfileRecommendation("transfer", "/srv/crm"), {
+    depth: "deep",
+    source: "current",
+    advisory: true,
+  });
 });
 
 test("parses a resumed follow-up with a newly selected profile", () => {

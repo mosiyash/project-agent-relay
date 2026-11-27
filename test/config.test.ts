@@ -1,9 +1,11 @@
 import assert from "node:assert/strict";
-import { mkdtemp, readFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import test from "node:test";
 import {
+  capabilityDepthForProfile,
+  resolveProfileRecommendation,
   registerCurrentProject,
   resolveAllowedProject,
   validateRegistry,
@@ -29,6 +31,49 @@ test("validates a registry with an absolute allowlisted project", () => {
   assert.equal(result.projects[0]?.name, "crm");
   assert.deepEqual(result.projects[0]?.aliases, ["customer-relations"]);
   assert.equal(result.projects[0]?.runner.type, "opencode");
+});
+
+test("maps query profiles to advisory capability depths and honors project precedence", async () => {
+  const root = await mkdtemp(path.join(tmpdir(), "relay-capability-project-"));
+  const home = await mkdtemp(path.join(tmpdir(), "relay-capability-home-"));
+  await mkdir(path.join(root, ".opencode"));
+  await mkdir(path.join(home, ".config", "opencode"), { recursive: true });
+  await writeFile(
+    path.join(home, ".config", "opencode", "capability-profiles.json"),
+    JSON.stringify({
+      schema: 1,
+      mappings: {
+        light: "global-light",
+        standard: "global-standard",
+        deep: "global-deep",
+      },
+    }),
+  );
+  await writeFile(
+    path.join(root, ".opencode", "capability-profiles.json"),
+    JSON.stringify({ schema: 1, mappings: { standard: "project-standard" } }),
+  );
+  assert.equal(capabilityDepthForProfile("answer"), "light");
+  assert.equal(capabilityDepthForProfile("implementation"), "standard");
+  assert.equal(capabilityDepthForProfile("transfer"), "deep");
+  assert.deepEqual(resolveProfileRecommendation("answer", root, home), {
+    depth: "light",
+    source: "global",
+    target: "global-light",
+    advisory: true,
+  });
+  assert.deepEqual(resolveProfileRecommendation("implementation", root, home), {
+    depth: "standard",
+    source: "project",
+    target: "project-standard",
+    advisory: true,
+  });
+  assert.deepEqual(resolveProfileRecommendation("transfer", root, home), {
+    depth: "deep",
+    source: "global",
+    target: "global-deep",
+    advisory: true,
+  });
 });
 
 test("rejects target paths and instruction paths that escape validation", () => {

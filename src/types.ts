@@ -1,3 +1,5 @@
+import type { CapabilityResolution } from "opencode-capability-profiles";
+
 export type RunnerType = "opencode" | "fake";
 export type QueryProfile = "answer" | "implementation" | "transfer";
 
@@ -56,6 +58,7 @@ export interface RunnerRequest {
   maxOutputBytes: number;
   profile: QueryProfile;
   maxSteps?: number;
+  recommendation?: CapabilityResolution;
   sessionId?: string;
   onSessionId?: (sessionId: string) => void;
   onProgress?: (event: RunnerProgressEvent) => void;
