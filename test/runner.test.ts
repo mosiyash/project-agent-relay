@@ -79,14 +79,21 @@ test("extracts a safe OpenCode session ID from JSONL", () => {
   assert.equal(sessionIdFromOpenCodeLine('{"sessionID":"../bad"}'), undefined);
 });
 
-test("removes inherited secrets and installs restrictive agent permissions", () => {
+test("preserves credential-store session routing without inherited secrets", () => {
   const environment = sanitizedEnvironment({
     PATH: "/bin",
     HOME: "/home/test",
+    XDG_RUNTIME_DIR: "/run/user/1000",
+    DBUS_SESSION_BUS_ADDRESS: "unix:path=/run/user/1000/bus",
     API_TOKEN: "secret",
   });
   assert.equal(environment.API_TOKEN, undefined);
   assert.equal(environment.PATH, "/bin");
+  assert.equal(environment.XDG_RUNTIME_DIR, "/run/user/1000");
+  assert.equal(
+    environment.DBUS_SESSION_BUS_ADDRESS,
+    "unix:path=/run/user/1000/bus",
+  );
   const config = JSON.parse(buildOpenCodeConfig({ HOME: "/home/test" })) as {
     agent: { "relay-research": { permission: Record<string, unknown> } };
   };

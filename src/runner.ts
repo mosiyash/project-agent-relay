@@ -205,6 +205,8 @@ export function sanitizedEnvironment(
     "XDG_CONFIG_HOME",
     "XDG_DATA_HOME",
     "XDG_CACHE_HOME",
+    "XDG_RUNTIME_DIR",
+    "DBUS_SESSION_BUS_ADDRESS",
     "LANG",
     "LC_ALL",
     "TMPDIR",
