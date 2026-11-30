@@ -1,0 +1,39 @@
+{
+  "schema": 1,
+  "workspace": "000002",
+  "stage": "03",
+  "revision": 4,
+  "created_at": "2026-11-27T11:28:24.206Z",
+  "updated_at": "2026-11-27T15:54:16.440Z",
+  "updated_by": "OpenCode",
+  "scope": [
+    "Integrate the pinned advisory capability-profile resolver without automatic model selection.",
+    "Map answer, implementation, and transfer query profiles to light, standard, and deep."
+  ],
+  "completed": [
+    "Inspected the relay configuration, runner, CLI, tests, and the pinned package API.",
+    "Integrated the pinned resolver into configuration, CLI, and runner context without automatic model switching.",
+    "Added focused configuration, CLI, runner, and identical-resolution coverage.",
+    "Updated English capability-profile documentation and corrected the documented preserved step budgets.",
+    "Replaced the Git dependency with the immutable public HTTPS tarball and regenerated the lockfile.",
+    "Published the advisory capability-profile integration as commit 224f3e7 after registry-package verification."
+  ],
+  "remaining": [],
+  "decisions": [
+    "Use the shared resolver against the registered target project's root; relay passes its result as advisory agent context.",
+    "Keep registry runner.model as the only source of OpenCode --model.",
+    "Use the immutable GitHub HTTPS tarball to avoid an SSH-based package source.",
+    "Commit only the capability-profile files by isolating them from overlapping OpenCode diagnostics and Work Context changes."
+  ],
+  "blockers": [],
+  "verification": [
+    "npm run format:check",
+    "npm run lint",
+    "npm run typecheck",
+    "npm test",
+    "git diff --check",
+    "npm ci",
+    "Verified package.json and package-lock.json resolve the HTTPS tarball and contain no git+ssh URL for opencode-capability-profiles.",
+    "Commit 224f3e7 scope reviewed with git diff --check HEAD^ HEAD."
+  ]
+}

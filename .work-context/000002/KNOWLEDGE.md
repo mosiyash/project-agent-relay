@@ -1,14 +1,14 @@
 # Durable Knowledge
 
-## KC-0001: Comparative relay questions
+## KC-0001: Staged comparative relay research
 
 - Kind: decision
 - Status: active
 - Created: 2026-11-19T09:41:05.083Z
-- Updated: 2026-11-19T09:41:05.083Z
-- Sources: []
+- Updated: 2026-11-23T03:13:14.330Z
+- Sources: ["src/opencode-skill.ts","src/prompt.ts","README.md","test/opencode-skill.test.ts"]
 
-The relay CLI remains a neutral read-only transport. The source-agent skill must formulate comparative transfer questions when the user contrasts the current project with a target project: include verified local symptoms and the comparison goal, while not asking the target to inspect source files or inventing local details. If required local facts are missing, the source agent must first inspect the current project or ask the user.
+The relay CLI remains neutral read-only transport. Every new target session starts with a compact reconnaissance request using the answer profile, regardless of how short the source question appears, because target-side scope cannot be predicted. The source agent waits for that report, then continues the same target session through one focused resume question at a time, choosing the profile for each follow-up and stopping when the original goal is met or a genuine user decision is required. Comparative questions include only user-provided or locally verified symptoms, behavior, and constraints; the target agent compares its practice with that supplied context but never inspects source-project files. Missing local facts must be inspected locally or clarified with the user rather than invented.
 
 ## KC-0002: Bounded progressive research contract
 

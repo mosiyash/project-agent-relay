@@ -1,18 +1,18 @@
 # project-agent-relay
 
-Локальный CLI-оркестратор для read-only исследования зарегистрированных проектов AI-агентом. Из любого каталога пользователь указывает логическое имя проекта и вопрос; relay находит проект в явном белом списке, запускает runner в его корне, валидирует структурированный ответ и сохраняет отчёт для аудита.
+Local CLI orchestrator for AI-agent, read-only research of registered projects. From any directory, the user specifies a logical project name and question; relay finds the project in an explicit allowlist, launches the runner at its root, validates the structured response, and saves a report for auditing.
 
-MVP не содержит MCP, HTTP-сервер, UI, очередь задач или режим редактирования.
+The MVP does not include MCP, an HTTP server, a UI, a job queue, or an editing mode.
 
-## Требования
+## Requirements
 
-- Node.js 20 или новее;
-- OpenCode CLI для runner `opencode`;
-- настроенная авторизация OpenCode в его локальном credential store.
+- Node.js 20 or later;
+- the OpenCode CLI for the `opencode` runner;
+- OpenCode authentication configured in its local credential store.
 
-Адаптер проверен с OpenCode `1.19.5`. Используемый batch-интерфейс: `opencode run --pure --format json --agent ... --dir ...`. Relay не передаёт `--auto`.
+The adapter has been verified with OpenCode `1.19.5`. The batch interface used is `opencode run --pure --format json --agent ... --dir ...`. Relay does not pass `--auto`.
 
-## Установка
+## Installation
 
 ```bash
 npm install
@@ -20,40 +20,40 @@ npm run build
 npm link
 ```
 
-После `npm link` команда `project-agent-relay` доступна из других проектов на этой машине. Для запуска без link используйте `node /path/to/project-agent-relay/dist/src/cli.js`.
+After `npm link`, the `project-agent-relay` command is available from other projects on this machine. To run without linking, use `node /path/to/project-agent-relay/dist/src/cli.js`.
 
-Чтобы агенты OpenCode в любых проектах знали о relay и могли вызывать только его команду исследования, установите global skill:
+To let OpenCode agents in any project know about relay and invoke only its research command, install the global skill:
 
 ```bash
 project-agent-relay install-opencode-skill
 ```
 
-Команда создаёт `~/.config/opencode/skills/project-agent-relay/SKILL.md` и добавляет в `~/.config/opencode/opencode.json(c)` узкие `bash`-правила только для lifecycle-команд `project-agent-relay ask|resume|status|latest` и `register --project`. Существующий skill не заменяется без `--force`. Commented `opencode.jsonc` разбирается read-only: если нужные permissions уже присутствуют, installer сохраняет config byte-for-byte и может обновить только skill; если правил не хватает, он откажется переписывать комментарии и попросит добавить permissions вручную.
+The command creates `~/.config/opencode/skills/project-agent-relay/SKILL.md` and adds narrowly scoped `bash` rules to `~/.config/opencode/opencode.json(c)` only for the lifecycle commands `project-agent-relay ask|resume|status|latest` and `register --project`. An existing skill is not replaced without `--force`. Commented `opencode.jsonc` is parsed read-only: if the required permissions are already present, the installer preserves the config byte-for-byte and may update only the skill; if rules are missing, it refuses to rewrite comments and asks you to add the permissions manually.
 
-После установки перезапустите OpenCode: global skills и конфигурация загружаются только при старте. В другом проекте можно сказать агенту: «Узнай в CRM, как реализована доставка транзакционных писем». Skill направит его к зарегистрированному проекту через relay, а не к прямому чтению чужого каталога.
+Restart OpenCode after installation: global skills and configuration are loaded only at startup. In another project, you can ask an agent: "Find out from CRM how transactional email delivery is implemented." The skill directs it to the registered project through relay rather than reading another project's directory directly.
 
-Проверить integration без изменения файлов:
+To check the integration without changing files:
 
 ```bash
 project-agent-relay doctor-opencode
 ```
 
-Команда всегда печатает JSON со `schema`, package identity/version, состоянием
-global skill и обязательных permissions. Для полностью актуальной integration
-она завершается с кодом `0`; missing, stale или invalid состояние возвращает
-ненулевой код и точную remediation-команду.
+The command always prints JSON containing the `schema`, package identity/version, and the status
+of the global skill and required permissions. For a fully up-to-date integration,
+it exits with code `0`; a missing, stale, or invalid state returns a
+non-zero code and the exact remediation command.
 
-## Конфигурация
+## Configuration
 
-По умолчанию реестр читается из:
+By default, the registry is read from:
 
 ```text
 ~/.config/project-agent-relay/projects.json
 ```
 
-Путь можно переопределить переменной `PROJECT_AGENT_RELAY_CONFIG` или опцией `--config`. Это путь к реестру, а не к целевому проекту. Произвольный целевой путь CLI не принимает.
+The path can be overridden with the `PROJECT_AGENT_RELAY_CONFIG` variable or the `--config` option. This is a path to the registry, not to a target project. The CLI does not accept an arbitrary target path.
 
-Возьмите структуру из `projects.example.json`:
+Use the structure in `projects.example.json`:
 
 ```json
 {
@@ -77,63 +77,63 @@ global skill и обязательных permissions. Для полностью 
 }
 ```
 
-Правила реестра:
+Registry rules:
 
-- `name` содержит строчные латинские буквы, цифры, `_` и `-`;
-- `aliases` опционален и содержит уникальные дополнительные имена того же проекта;
-- `path` является абсолютным путём к доступному каталогу и не может быть корнем файловой системы;
-- `runner.type` сейчас поддерживает `opencode` и тестовый `fake`;
-- `instructionPaths` содержит только относительные пути внутри проекта;
-- чувствительные имена и пути с `..` в `instructionPaths` отклоняются;
-- `timeoutMs` задаёт аварийный hard limit и ограничен диапазоном от 1 секунды до 30 минут;
-- `idleTimeoutMs` останавливает runner только при отсутствии событий и ограничен диапазоном от 30 секунд до 10 минут;
-- `maxReportBytes` ограничен диапазоном от 1 КиБ до 1 МиБ.
+- `name` contains lowercase Latin letters, digits, `_`, and `-`;
+- `aliases` is optional and contains unique alternative names for the same project;
+- `path` is an absolute path to an accessible directory and cannot be the filesystem root;
+- `runner.type` currently supports `opencode` and the test-only `fake`;
+- `instructionPaths` contains only relative paths within the project;
+- sensitive names and paths containing `..` in `instructionPaths` are rejected;
+- `timeoutMs` sets an emergency hard limit and is constrained to between 1 second and 30 minutes;
+- `idleTimeoutMs` stops the runner only when no events occur and is constrained to between 30 seconds and 10 minutes;
+- `maxReportBytes` is constrained to between 1 KiB and 1 MiB.
 
-`fake` возвращает детерминированный пустой отчёт и не читает проект. Он предназначен для локальной проверки CLI и тестов, а не для исследования кода.
+`fake` returns a deterministic empty report and does not read the project. It is intended for local CLI verification and tests, not code research.
 
-## Использование
+## Usage
 
-Зарегистрировать текущий проект под логическим именем можно только из его корня:
+The current project can be registered under a logical name only from its root:
 
 ```bash
 project-agent-relay register --project mailer
 ```
 
-Команда не принимает путь к проекту, runner или instruction paths. Она сохраняет canonical path текущего каталога с безопасными настройками по умолчанию.
+The command does not accept a project path, runner, or instruction paths. It saves the canonical path of the current directory with safe default settings.
 
 ```bash
 project-agent-relay ask \
   --follow \
   --profile implementation \
   --project crm \
-  --question "Как реализована доставка транзакционных писем?"
+  --question "How is transactional email delivery implemented?"
 ```
 
-Успешная команда печатает JSON-отчёт в stdout и путь сохранённой копии в stderr. Отчёт содержит:
+A successful command prints a JSON report to stdout and the path to the saved copy to stderr. The report contains:
 
-`--follow` печатает в stderr компактный heartbeat раз в 30 секунд: текущий model step, время последней активности и накопленные input/output token counters. Начало и готовность отчёта выводятся отдельными строками. `--follow-details` включает диагностический поток с отдельными read/search/tool событиями. Содержимое файлов, текст модели и raw tool output не выводятся ни в одном режиме. При timeout relay завершает process group runner-а, записывает статус `timed_out` и последнее событие в audit log. Отмена уже отправленного запроса на стороне AI-провайдера всё равно зависит от поддержки cancellation самим провайдером.
+`--follow` prints a compact heartbeat to stderr every 30 seconds: the current model step, time of last activity, and cumulative input/output token counters. Report start and readiness are printed on separate lines. `--follow-details` enables a diagnostic stream with individual read/search/tool events. File contents, model text, and raw tool output are never printed in any mode. On timeout, relay terminates the runner process group, records the `timed_out` status and final event in the audit log. Cancellation of an already submitted request at the AI provider still depends on the provider supporting cancellation.
 
-Global skill запускает Bash tool с внешним timeout `960000ms`, который больше локального hard limit `900000ms`. Relay отдельно применяет inactivity timeout `120000ms`, первым завершает свою process group и возвращает `[TIMEOUT]`. Skill запрещает повторный `ask` после timeout, interruption или пустого результата: сначала проверяется `status`, готовый результат восстанавливается через `latest`, а продолжение той же target-сессии выполняется через `resume`.
+The global skill runs the Bash tool with an external timeout of `960000ms`, which exceeds the local hard limit of `900000ms`. Relay separately applies an inactivity timeout of `120000ms`, terminates its process group first, and returns `[TIMEOUT]`. The skill prohibits a repeated `ask` after a timeout, interruption, or empty result: it checks `status` first, restores a completed result through `latest`, and continues the same target session through `resume`.
 
-Каждый `ask` печатает `Run ID` и сохраняет OpenCode session ID без текста вопроса. Lifecycle-команды позволяют восстановить результат или продолжить ту же target-сессию:
+Each `ask` prints a `Run ID` and saves the OpenCode session ID without the question text. Lifecycle commands allow restoring the result or continuing the same target session:
 
 ```bash
 project-agent-relay status --run <run-id>
 project-agent-relay latest --project mssh
 project-agent-relay resume --follow --profile answer \
   --run <run-id> \
-  --question "Используется ли внешний production-провайдер?"
+  --question "Is an external production provider used?"
 ```
 
-`resume` выбирает профиль заново для каждого уточнения, но передаёт OpenCode сохранённый `sessionID`. Одновременно для одного canonical project разрешён только один active run. Пути файлов в отчёте считаются доказательными ссылками: source-агент не читает их напрямую, а при нехватке деталей задаёт target-агенту follow-up через `resume`.
+`resume` selects the profile anew for each follow-up but passes the saved `sessionID` to OpenCode. Only one active run is allowed at a time for each canonical project. File paths in a report are considered evidence references: the source agent does not read them directly and, when more detail is needed, asks the target agent a follow-up through `resume`.
 
-Если target-модель вернула JSON с неверным синтаксисом или схемой, relay один раз выполняет format-only correction в той же OpenCode session. Repair запрещает новое исследование, ограничен двумя model steps и повторно проходит строгую валидацию. Второй невалидный ответ завершает run ошибкой `REPORT` и не выводится как успешный отчёт.
+If the target model returns JSON with invalid syntax or schema, relay performs a format-only correction once in the same OpenCode session. Repair prohibits new research, is limited to two model steps, and undergoes strict validation again. A second invalid response ends the run with a `REPORT` error and is not emitted as a successful report.
 
-`--profile` управляет формой и стоимостью исследования, не изменяя исходный вопрос:
+`--profile` controls the form and cost of research without changing the original question:
 
-- `answer`: конкретный факт, до 6 model steps; target возвращает только `summary` и `unanswered_questions`, без списка файлов и разбора механизма;
-- `implementation`: разбор реализации, flow, конфигурации, тестов и рисков, до 10 model steps; это значение по умолчанию для прямого CLI-вызова;
-- `transfer`: полный разбор для переноса с разделением переносимых практик и project-specific деталей, до 14 model steps.
+- `answer`: a specific fact, up to 6 model steps; the target returns only `summary` and `unanswered_questions`, without a file list or mechanism analysis;
+- `implementation`: analysis of implementation, flow, configuration, tests, and risks, up to 10 model steps; this is the default for direct CLI invocation;
+- `transfer`: comprehensive analysis for transfer, separating transferable practices from project-specific details, up to 14 model steps.
 
 ## Advisory capability profiles
 
@@ -149,57 +149,57 @@ the target agent only; relay never changes models from these mappings.
 `runner.model`, when configured in the registry, remains the sole explicit
 executable override and is passed to OpenCode as `--model`.
 
-Global skill ведёт исследование поэтапно. Каждый новый target-сеанс начинается с `answer`, даже если исходный вопрос выглядит коротким: source-агент не может заранее знать, насколько обширным окажется исследование внутри target project. Первый вопрос явно запрашивает краткую разведку без глубокого анализа, с минимально необходимой проверкой и перечнем основных механизмов или направлений для уточнения. Если краткого ответа недостаточно, source-агент ждёт его завершения и продолжает тот же сеанс через `resume`, задавая по одному сфокусированному вопросу с подходящим профилем. Следующий вопрос выбирается по исходной цели и предыдущему ответу; возможные уточнения не запускаются все сразу.
+The global skill conducts research in stages. Each new target session starts with `answer`, even when the initial question looks short: the source agent cannot know in advance how extensive the research inside the target project will be. The first question explicitly requests brief reconnaissance without deep analysis, with the minimum necessary verification and a list of the primary mechanisms or areas for follow-up. If the brief answer is insufficient, the source agent waits for it to complete and continues the same session through `resume`, asking one focused question at a time with the appropriate profile. The next question is selected based on the original goal and previous answer; possible follow-ups are not launched all at once.
 
-Сообщение пользователя считается инструкцией source-агенту, а не готовым prompt для target project. Source-агент сохраняет намерение и формулирует самостоятельный вопрос, на который можно ответить по target project. Когда пользователь просит сравнение, skill включает в этот вопрос только предоставленный пользователем или проверенный в текущем проекте симптом, поведение или ограничение и просит target-агента сопоставить со своей практикой существенные различия. Если местные факты неизвестны, source-агент сначала проверяет текущий проект или задаёт уточняющий вопрос, а не выдумывает контекст. Target-агент по-прежнему не читает файлы текущего проекта: маршрутизация и действия source-агента в relay не передаются.
+The user's message is treated as an instruction to the source agent, not as a ready-made prompt for the target project. The source agent preserves the intent and formulates an independent question that can be answered from the target project. When the user asks for a comparison, the skill includes in that question only a symptom, behavior, or constraint provided by the user or verified in the current project, and asks the target agent to identify material differences from its own practice. If local facts are unknown, the source agent first inspects the current project or asks a clarifying question instead of inventing context. The target agent still does not read files from the current project: the source agent's routing and relay actions are not passed on.
 
-Например, для запроса «У нас browser smoke-check иногда не дожидается загрузки страницы. Узнай у mssh, как у них устроены browser smoke-checks и чем их подход отличается от нашего» skill передаст вопрос о browser smoke-checks в `mssh`, добавит указанное локальное поведение и попросит назвать существенные различия, не предлагая target-агенту читать файлы текущего проекта.
+For example, for the request "Our browser smoke-check sometimes does not wait for the page to load. Find out from mssh how their browser smoke-checks are implemented and how their approach differs from ours," the skill sends a question about browser smoke-checks to `mssh`, adds the stated local behavior, and asks for material differences without asking the target agent to read files from the current project.
 
 - `summary`;
-- `files` с путём и назначением;
+- `files` with a path and purpose;
 - `flow`;
-- `configuration` только с именами и назначением настроек;
+- `configuration` with setting names and purposes only;
 - `tests`;
 - `transferable_practices`;
 - `project_specific_details`;
 - `risks`;
 - `unanswered_questions`.
 
-## Хранение
+## Storage
 
-По умолчанию данные сохраняются в `${XDG_STATE_HOME:-~/.local/state}/project-agent-relay`:
+By default, data is saved in `${XDG_STATE_HOME:-~/.local/state}/project-agent-relay`:
 
-- `reports/*.json` содержит валидированные отчёты;
-- `runs/*.json` содержит lifecycle metadata и OpenCode session ID без текста вопросов;
-- `audit.jsonl` содержит время, имя проекта, runner, статус, длительность и код ошибки.
+- `reports/*.json` contains validated reports;
+- `runs/*.json` contains lifecycle metadata and OpenCode session IDs without question text;
+- `audit.jsonl` contains the time, project name, runner, status, duration, and error code.
 
-В audit log не записываются вопрос, prompt, ответ модели и значения конфигурации целевого проекта. Каталоги создаются с режимом `0700`, новые файлы с `0600`.
+The audit log does not record the question, prompt, model response, or target-project configuration values. Directories are created with mode `0700`, and new files with `0600`.
 
-## Модель безопасности
+## Security Model
 
-- Целевой проект выбирается только по имени из локального реестра.
-- Перед запуском проверяются существование, тип и доступность каталога; runner получает его canonical path.
-- Процесс запускается через `spawn(executable, args)` с `shell: false`; prompt передаётся напрямую через stdin и не интерполируется в shell-команду или positional-аргумент.
-- OpenCode запускается с `--pure`, поэтому плагины целевого проекта не загружаются.
-- Global OpenCode skill получает только разрешения на `project-agent-relay ask|resume|status|latest` и регистрацию текущего каталога через `register --project`; он не получает разрешение на произвольные shell-команды или прямой доступ к другим проектам.
-- Inline agent policy сначала запрещает все инструменты, затем разрешает только `read`, `glob` и `grep`; `edit`, shell, subagents, web и внешний доступ остаются запрещёнными.
-- Дополнительные deny-правила блокируют `.env`, ключи, токены, секреты и дампы. Единый prompt повторяет эти ограничения и запрещает изменения.
-- Дочерний процесс получает очищенное окружение без API-токенов и других произвольных переменных. Для доступа к credential store OpenCode сохраняются только `DBUS_SESSION_BUS_ADDRESS` и `XDG_RUNTIME_DIR`: они маршрутизируют текущую пользовательскую D-Bus-сессию, но не содержат credentials. Поэтому provider должен быть авторизован через credential store OpenCode, а не только через переменную окружения.
-- Время выполнения, stdout runner-а и размер итогового отчёта ограничены.
-- Relay не содержит операций записи в целевой проект.
+- The target project is selected only by name from the local registry.
+- Before launch, the directory's existence, type, and accessibility are checked; the runner receives its canonical path.
+- The process is launched through `spawn(executable, args)` with `shell: false`; the prompt is passed directly through stdin and is not interpolated into a shell command or positional argument.
+- OpenCode is launched with `--pure`, so target-project plugins are not loaded.
+- The global OpenCode skill receives permissions only for `project-agent-relay ask|resume|status|latest` and registering the current directory through `register --project`; it does not receive permission for arbitrary shell commands or direct access to other projects.
+- The inline agent policy first denies all tools, then allows only `read`, `glob`, and `grep`; `edit`, shell, subagents, web, and external access remain prohibited.
+- Additional deny rules block `.env`, keys, tokens, secrets, and dumps. The unified prompt repeats these restrictions and prohibits changes.
+- The child process receives a sanitized environment without API tokens or other arbitrary variables. Only `DBUS_SESSION_BUS_ADDRESS` and `XDG_RUNTIME_DIR` are retained for access to the OpenCode credential store: they route the current user's D-Bus session but do not contain credentials. Therefore, the provider must be authenticated through the OpenCode credential store, not only through an environment variable.
+- Execution time, runner stdout, and final report size are limited.
+- Relay has no write operations in the target project.
 
-Ограничение процесса ОС: CLI запускается от текущего пользователя и не является filesystem sandbox. Гарантии MVP основаны на deny-policy OpenCode, отключении внешних плагинов, отсутствии shell-инструмента и read-only prompt. Для защиты от скомпрометированного бинарника runner-а нужен отдельный OS sandbox, которого в MVP нет.
+OS process limitation: the CLI runs as the current user and is not a filesystem sandbox. MVP guarantees rely on the OpenCode deny policy, disabled external plugins, the absence of a shell tool, and a read-only prompt. Protection from a compromised runner binary requires a separate OS sandbox, which the MVP does not provide.
 
-## Коды завершения
+## Exit Codes
 
-- `0`: успех;
-- `1`: внутренняя ошибка;
-- `2`: неверные аргументы или конфигурация;
-- `3`: проект отсутствует в реестре или недоступен;
-- `4`: runner не запустился, завершился с ошибкой, превысил timeout или лимит вывода;
-- `5`: ответ runner-а не является допустимым отчётом.
+- `0`: success;
+- `1`: internal error;
+- `2`: invalid arguments or configuration;
+- `3`: the project is absent from the registry or inaccessible;
+- `4`: the runner did not start, exited with an error, exceeded the timeout, or exceeded the output limit;
+- `5`: the runner response is not a valid report.
 
-## Разработка
+## Development
 
 ```bash
 npm run format:check
@@ -208,11 +208,11 @@ npm run typecheck
 npm test
 ```
 
-Тесты не вызывают модель: они проверяют валидацию allowlist-конфигурации, prompt, безопасный массив аргументов и очищенное окружение, обработку ошибки процесса, JSONL OpenCode и схему отчёта.
+Tests do not invoke the model: they verify allowlist configuration validation, the prompt, a safe argument array and sanitized environment, process-error handling, OpenCode JSONL, and the report schema.
 
-## Текущие ограничения
+## Current Limitations
 
-- Реализован один production adapter: OpenCode. Интерфейс runner допускает добавление других адаптеров.
-- Реальная полнота исследования зависит от модели и от файлов, доступных read-only инструментам.
-- Relay не проверяет семантическую истинность отчёта, только его структуру и размер.
-- Audit log является локальным append-only по соглашению, но не имеет криптографической защиты от изменения владельцем машины.
+- One production adapter is implemented: OpenCode. The runner interface permits adding other adapters.
+- Actual research completeness depends on the model and on files available to read-only tools.
+- Relay does not verify a report's semantic truthfulness, only its structure and size.
+- The audit log is locally append-only by convention, but has no cryptographic protection from modification by the machine owner.

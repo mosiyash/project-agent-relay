@@ -1,0 +1,45 @@
+{
+  "schema": 2,
+  "workspace": "000001",
+  "stage": "06",
+  "revision": 5,
+  "created_at": "2026-11-30T03:56:37.667Z",
+  "updated_at": "2026-11-30T03:57:29.154Z",
+  "updated_by": "OpenCode",
+  "items": {
+    "scope": [
+      {
+        "id": "525ae5f1-e178-4cdd-ba75-a36ad9639251",
+        "text": "Restore access to OpenCode credential storage in headless relay runs without forwarding secrets."
+      }
+    ],
+    "completed": [
+      {
+        "id": "16d0630a-86c9-43e0-a2c8-adfc011b671d",
+        "text": "Allow the session D-Bus environment required by secret-tool."
+      },
+      {
+        "id": "c077668b-5e84-4dc2-99d2-a8f6e2ebbad6",
+        "text": "Add regression coverage and update the security documentation."
+      },
+      {
+        "id": "d4c4d1b6-9e99-4010-b6e9-7fc43ef82e66",
+        "text": "Run targeted verification."
+      }
+    ],
+    "remaining": [],
+    "decisions": [
+      {
+        "id": "6fc39fb9-561e-4298-b9bb-00258ecad91e",
+        "text": "Preserve only D-Bus session routing variables; API tokens and all other inherited variables remain excluded."
+      }
+    ],
+    "blockers": [],
+    "verification": [
+      {
+        "id": "e3461174-db27-4268-9c58-8728e02ffb99",
+        "text": "npm test (43 passed); npm run lint; npm run format:check."
+      }
+    ]
+  }
+}

@@ -1,6 +1,6 @@
 {
   "name": "project-agent-relay",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Local read-only CLI orchestrator for researching registered projects with AI agents",
   "type": "module",
   "private": true,

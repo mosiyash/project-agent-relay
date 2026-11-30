@@ -159,7 +159,7 @@ test("doctor-opencode returns stable JSON and a meaningful exit status", async (
       schema: 1,
       component: "project-agent-relay",
       status: "ok",
-      version: "0.1.0",
+      version: "0.2.0",
     },
   );
 
