@@ -1,0 +1,66 @@
+{
+  "schema": 3,
+  "workspace": "000001",
+  "stage": "07",
+  "revision": 5,
+  "created_at": "2026-12-02T05:38:41.408Z",
+  "updated_at": "2026-12-02T05:39:55.591Z",
+  "updated_by": "OpenCode",
+  "items": {
+    "scope": [
+      {
+        "id": "e29bceaa-de02-4fcb-880e-33e46f8a4b9c",
+        "text": "Replace cross-project publication with a target-local work-context update flow."
+      }
+    ],
+    "completed": [
+      {
+        "id": "85a93777-14a8-4b40-8bc6-49a6b50a1866",
+        "text": "Add a target-local update command",
+        "details": "Add an npm script that runs the pinned-local opencode-work-context installer from this repository root, updates to the latest released package, and verifies the resolved dependency."
+      },
+      {
+        "id": "df7eb042-1c8a-434b-923c-493798c4df53",
+        "text": "Document the update boundary",
+        "details": "Explain that the command modifies only the current project, refreshes package-managed files, and requires an OpenCode restart."
+      },
+      {
+        "id": "efdf2e0e-04cc-4eba-a5d3-967f2018a1ce",
+        "text": "Verify the project-side flow",
+        "details": "Run formatting and package-level checks without granting access to another project directory."
+      }
+    ],
+    "remaining": [],
+    "decisions": [
+      {
+        "id": "96d5cca0-6aac-463e-9003-7cd052db65ec",
+        "text": "Use pinned-local project-side updates",
+        "details": "Each target project runs opencode-work-context init --force from its own root; the publishing project no longer writes into target directories."
+      }
+    ],
+    "blockers": [
+      {
+        "id": "cca0975a-277f-426a-b40d-875e6cece086",
+        "text": "Repository-wide format check has a pre-existing failure",
+        "details": "npm run format:check reports unchanged AGENTS.md; the modified package.json and README.md pass targeted Prettier checks."
+      }
+    ],
+    "verification": [
+      {
+        "id": "03243690-1e92-45fc-9f4b-a529c4da027d",
+        "text": "Targeted formatting passed",
+        "details": "npx prettier --check package.json README.md"
+      },
+      {
+        "id": "17d1d74b-fe97-4cf7-8d92-8f692afd37e2",
+        "text": "Static checks and tests passed",
+        "details": "npm run lint, npm run typecheck, and npm test passed; 43 tests passed."
+      },
+      {
+        "id": "053941a3-261a-4694-b294-6c321103c504",
+        "text": "Dependency and diff checks passed",
+        "details": "npm ls opencode-work-context --depth=0 resolved 0.16.0 and git diff --check passed."
+      }
+    ]
+  }
+}
