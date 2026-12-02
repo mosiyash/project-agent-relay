@@ -17,6 +17,7 @@ test("installs the global skill and a narrow relay bash permission", async () =>
     permission: { bash: Record<string, string> };
   };
   assert.match(skill, /name: project-agent-relay/);
+  assert.match(skill, /connect or register the current project/);
   assert.match(skill, /Do not add a target path/);
   assert.match(skill, /message is addressed to you, the source agent/);
   assert.match(skill, /not necessarily a ready-made question/);

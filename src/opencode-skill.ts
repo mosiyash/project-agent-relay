@@ -14,7 +14,7 @@ const REQUIRED_BASH_PERMISSIONS = {
 } as const;
 const SKILL_CONTENT = `---
 name: project-agent-relay
-description: Use ONLY when the user asks to research or obtain information from another registered local project. Calls project-agent-relay with a project name from the local registry and returns its read-only report.
+description: Use ONLY when the user asks to research another registered local project or to connect or register the current project with project-agent-relay. Runs read-only research by registered name and registers only the current working directory.
 ---
 
 # Project Agent Relay

@@ -30,7 +30,7 @@ project-agent-relay install-opencode-skill
 
 The command creates `~/.config/opencode/skills/project-agent-relay/SKILL.md` and adds narrowly scoped `bash` rules to `~/.config/opencode/opencode.json(c)` only for the lifecycle commands `project-agent-relay ask|resume|status|latest` and `register --project`. An existing skill is not replaced without `--force`. Commented `opencode.jsonc` is parsed read-only: if the required permissions are already present, the installer preserves the config byte-for-byte and may update only the skill; if rules are missing, it refuses to rewrite comments and asks you to add the permissions manually.
 
-Restart OpenCode after installation: global skills and configuration are loaded only at startup. In another project, you can ask an agent: "Find out from CRM how transactional email delivery is implemented." The skill directs it to the registered project through relay rather than reading another project's directory directly.
+Restart OpenCode after installation: global skills and configuration are loaded only at startup. In another project, you can ask an agent: "Find out from CRM how transactional email delivery is implemented." The skill directs it to the registered project through relay rather than reading another project's directory directly. You can also say "Connect the current project as mailer"; the skill registers the OpenCode working directory and never accepts a target path.
 
 To check the integration without changing files:
 
