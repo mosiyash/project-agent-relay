@@ -30,6 +30,23 @@ export const projectError = (message: string, options?: ErrorOptions) =>
 export const runnerError = (message: string, options?: ErrorOptions) =>
   new RelayError("RUNNER", message, 4, options);
 
+export const runnerOutputLimitError = (
+  message: string,
+  maxOutputBytes: number,
+) =>
+  new RelayError("RUNNER", message, 4, undefined, {
+    reason: "output_limit",
+    maxOutputBytes,
+  });
+
+export function isRunnerOutputLimitError(error: unknown): error is RelayError {
+  return (
+    error instanceof RelayError &&
+    error.code === "RUNNER" &&
+    error.details.reason === "output_limit"
+  );
+}
+
 export const timeoutError = (
   message: string,
   details: Readonly<Record<string, string | number>> = {},

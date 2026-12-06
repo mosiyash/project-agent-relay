@@ -1,0 +1,97 @@
+{
+  "schema": 2,
+  "workspace": "000001",
+  "stage": "08",
+  "revision": 7,
+  "created_at": "2026-12-06T08:32:24.173Z",
+  "updated_at": "2026-12-06T08:41:57.238Z",
+  "updated_by": "OpenCode",
+  "items": {
+    "scope": [
+      {
+        "id": "ea2025e0-e55e-4266-b5dc-85a0d94faf95",
+        "text": "Recover automatically only from detected oversized agent output, using the same OpenCode session."
+      },
+      {
+        "id": "2f194d43-f702-444e-adc9-f7e6fe9f6263",
+        "text": "Allow at most two progressively stricter recovery continuations before preserving the existing terminal failure flow."
+      },
+      {
+        "id": "fb744fc6-417d-40ce-a2d8-333210a8d841",
+        "text": "Update the documented contract and regression tests."
+      }
+    ],
+    "completed": [
+      {
+        "id": "6ae1baab-7522-4a7e-861e-85cc56a34d12",
+        "text": "Trace oversized-output failure handling and define the narrow retry contract."
+      },
+      {
+        "id": "8f969054-6359-4419-ae6d-4d7d57b03393",
+        "text": "Implement two-step same-session recovery with strict compact prompts."
+      },
+      {
+        "id": "dab16a52-44b0-4287-9c8b-c3166eced143",
+        "text": "Update documentation and run focused plus full verification."
+      }
+    ],
+    "remaining": [],
+    "decisions": [
+      {
+        "id": "a10d8f9e-1bad-4100-addd-a54e9269dd84",
+        "text": "Generic RUNNER failures remain non-retryable."
+      },
+      {
+        "id": "e7c08141-19c1-47c6-b780-835865afd1cd",
+        "text": "Recovery is limited to two automatic continuation attempts."
+      },
+      {
+        "id": "76b38564-e020-473d-8099-1996c0b99ea9",
+        "text": "Tag output-limit failures with a stable internal reason while retaining public error code RUNNER."
+      },
+      {
+        "id": "3282cfc2-70cc-45ff-b60f-be055a1d3678",
+        "text": "Share one two-attempt recovery budget across the initial response and any format-repair response."
+      },
+      {
+        "id": "1a041d9b-29d8-4fe4-9ed4-e534439c5507",
+        "text": "Each recovery continuation reuses the captured session, prohibits new research, uses at most two model steps, and imposes progressively smaller report bounds."
+      },
+      {
+        "id": "62602045-ee23-44e0-9db0-d85ea56a9d66",
+        "text": "Recovery runs deny every OpenCode tool at configuration level, not only through prompt instructions."
+      },
+      {
+        "id": "48eb4ede-91a7-4fd9-937d-fd915ceb78d8",
+        "text": "All automatic recovery phases share the original hard-timeout deadline."
+      },
+      {
+        "id": "1cbc4c70-5395-4d5c-a966-bc00f4c227e9",
+        "text": "The runner processes the within-limit prefix of an overflowing chunk so an earlier session event remains capturable."
+      }
+    ],
+    "blockers": [],
+    "verification": [
+      {
+        "id": "08ad9b11-0581-4900-9f08-fae506e2e727",
+        "text": "TypeScript typecheck passes after implementing output-limit classification and bounded recovery orchestration."
+      },
+      {
+        "id": "c83bdf5c-712d-4580-a4bd-b398bb096632",
+        "text": "All 50 tests pass, including same-session overflow-prefix capture, two retries, shared recovery budget, generic RUNNER non-retry, and tool denial."
+      },
+      {
+        "id": "e5f12f71-a307-47ae-85d0-87af45b9d60b",
+        "text": "Lint, typecheck, git diff --check, and Prettier checks for every changed repository-facing source, test, and documentation file pass."
+      },
+      {
+        "id": "429b71ff-1f88-420e-9c63-128eb18b961f",
+        "text": "Independent review found no remaining blocking correctness or security issues after fixes."
+      },
+      {
+        "id": "507e3441-b980-4412-8339-fcb409e956cd",
+        "text": "The repository-wide format check still reports only unchanged AGENTS.md, which was already outside Prettier style; changed files all pass."
+      }
+    ]
+  }
+}

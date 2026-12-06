@@ -89,3 +89,26 @@ ${profile === "answer" ? ANSWER_REPORT_SHAPE : REPORT_SHAPE}
 
 Every collection must use JSON array brackets, including collections with one item. Escape all string content correctly. Include every field shown in the schema, use empty arrays when needed, and output no Markdown fences or commentary.`;
 }
+
+export function buildOversizedOutputRecoveryPrompt(
+  profile: QueryProfile,
+  attempt: 1 | 2,
+): string {
+  const bounds =
+    attempt === 1
+      ? `- summary: at most 3 short sentences;
+- every array: at most 3 essential items;
+- every string: at most 240 characters;
+- use an empty array for nonessential sections.`
+      : `- summary: at most 2 short sentences and 400 characters total;
+- use empty arrays by default;
+- include at most 1 indispensable item in any array, at most 160 characters;
+- suggested_follow_up_questions must be empty.`;
+  return `Your previous response exceeded the relay output limit. Do not inspect files, call tools, repeat the investigation, or explain what happened. Using only facts already gathered in this session, return the essential final answer to the original question as one valid JSON object matching this exact schema:
+${profile === "answer" ? ANSWER_REPORT_SHAPE : REPORT_SHAPE}
+
+Hard output bounds:
+${bounds}
+
+Include every schema field, with empty arrays where required. Output only the JSON object, without Markdown fences, commentary, progress, or duplicated evidence.`;
+}

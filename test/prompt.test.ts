@@ -1,6 +1,10 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { buildReportRepairPrompt, buildResearchPrompt } from "../src/prompt.js";
+import {
+  buildOversizedOutputRecoveryPrompt,
+  buildReportRepairPrompt,
+  buildResearchPrompt,
+} from "../src/prompt.js";
 import type { ProjectConfig } from "../src/types.js";
 
 const project: ProjectConfig = {
@@ -55,4 +59,19 @@ test("requests a format-only JSON repair without new research", () => {
   assert.match(prompt, /Do not inspect files or perform any new research/);
   assert.match(prompt, /Every collection must use JSON array brackets/);
   assert.match(prompt, /"files": \[\{/);
+});
+
+test("progressively constrains oversized-output recovery without new research", () => {
+  const first = buildOversizedOutputRecoveryPrompt("implementation", 1);
+  const second = buildOversizedOutputRecoveryPrompt("implementation", 2);
+
+  assert.match(
+    first,
+    /Do not inspect files, call tools, repeat the investigation/,
+  );
+  assert.match(first, /every array: at most 3 essential items/);
+  assert.match(second, /use empty arrays by default/);
+  assert.match(second, /at most 1 indispensable item/);
+  assert.match(second, /suggested_follow_up_questions must be empty/);
+  assert.notEqual(first, second);
 });

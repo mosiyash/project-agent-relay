@@ -111,7 +111,7 @@ project-agent-relay ask \
 
 A successful command prints a JSON report to stdout and the path to the saved copy to stderr. The report contains:
 
-`--follow` prints a compact heartbeat to stderr every 30 seconds: the current model step, time of last activity, and cumulative input/output token counters. Report start and readiness are printed on separate lines. `--follow-details` enables a diagnostic stream with individual read/search/tool events. File contents, model text, and raw tool output are never printed in any mode. On timeout, relay terminates the runner process group, records the `timed_out` status and final event in the audit log. Cancellation of an already submitted request at the AI provider still depends on the provider supporting cancellation.
+`--follow` prints a compact heartbeat to stderr every 30 seconds: the current model step, time of last activity, and cumulative input/output token counters. Report start, oversized-output recovery attempts, and readiness are printed on separate lines. `--follow-details` enables a diagnostic stream with individual read/search/tool events. File contents, model text, and raw tool output are never printed in any mode. On timeout, relay terminates the runner process group, records the `timed_out` status and final event in the audit log. Cancellation of an already submitted request at the AI provider still depends on the provider supporting cancellation.
 
 The global skill runs the Bash tool with an external timeout of `960000ms`, which exceeds the local hard limit of `900000ms`. Relay separately applies an inactivity timeout of `120000ms`, terminates its process group first, and returns `[TIMEOUT]`. The skill prohibits a repeated `ask` after a timeout, interruption, or empty result: it checks `status` first, restores a completed result through `latest`, and continues the same target session through `resume`.
 
@@ -128,6 +128,8 @@ project-agent-relay resume --follow --profile answer \
 `resume` selects the profile anew for each follow-up but passes the saved `sessionID` to OpenCode. Only one active run is allowed at a time for each canonical project. File paths in a report are considered evidence references: the source agent does not read them directly and, when more detail is needed, asks the target agent a follow-up through `resume`.
 
 If the target model returns JSON with invalid syntax or schema, relay performs a format-only correction once in the same OpenCode session. Repair prohibits new research, is limited to two model steps, and undergoes strict validation again. A second invalid response ends the run with a `REPORT` error and is not emitted as a successful report.
+
+If runner stdout exceeds its byte limit, relay automatically continues the captured OpenCode session up to two times before returning the existing `RUNNER` failure. These continuations technically disable every tool, request only facts already gathered, use progressively stricter item and character bounds, and are limited to two model steps each. The two-attempt budget and the original hard-timeout deadline are shared by the initial response and any format-repair response. Other `RUNNER` failures are not retried. If no session ID was captured, the shared deadline has expired, or both compact recovery attempts also exceed the limit, relay preserves the terminal error flow so the calling agent can ask the user before another manual continuation.
 
 `--profile` controls the form and cost of research without changing the original question:
 

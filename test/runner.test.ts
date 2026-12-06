@@ -1,7 +1,10 @@
 import assert from "node:assert/strict";
+import { chmod, mkdtemp, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import path from "node:path";
 import test from "node:test";
-import { RelayError } from "../src/errors.js";
 import { resolveProfileRecommendation } from "../src/config.js";
+import { RelayError } from "../src/errors.js";
 import {
   buildOpenCodeArgs,
   buildOpenCodeConfig,
@@ -118,6 +121,15 @@ test("sets a profile-specific model step limit", () => {
   assert.equal(transfer.agent["relay-research"].steps, 14);
 });
 
+test("can disable every tool for output-only recovery", () => {
+  const config = JSON.parse(
+    buildOpenCodeConfig({}, "implementation", 2, undefined, true),
+  ) as {
+    agent: { "relay-research": { permission: Record<string, unknown> } };
+  };
+  assert.deepEqual(config.agent["relay-research"].permission, { "*": "deny" });
+});
+
 test("adds the resolved recommendation to the target agent context without model configuration", () => {
   const recommendation = resolveProfileRecommendation(
     "transfer",
@@ -151,6 +163,45 @@ test("turns process start failures into a runner error", async () => {
       error.exitCode === 4,
   );
 });
+
+test(
+  "captures a session event from the accepted prefix of oversized output",
+  { skip: process.platform === "win32" },
+  async () => {
+    const directory = await mkdtemp(path.join(tmpdir(), "relay-runner-"));
+    const executable = path.join(directory, "oversized-output");
+    await writeFile(
+      executable,
+      `#!/usr/bin/env node
+const session = JSON.stringify({
+  sessionID: "ses_oversized",
+  type: "step_start",
+}) + "\\n";
+process.stdout.write(session + "x".repeat(8192));
+`,
+    );
+    await chmod(executable, 0o700);
+    let capturedSessionId: string | undefined;
+
+    await assert.rejects(
+      new OpenCodeRunner().run({
+        ...request(executable),
+        project: {
+          ...request(executable).project,
+          path: directory,
+        },
+        projectPath: directory,
+        maxOutputBytes: 128,
+        onSessionId: (sessionId) => {
+          capturedSessionId = sessionId;
+        },
+      }),
+      (error: unknown) =>
+        error instanceof RelayError && error.details.reason === "output_limit",
+    );
+    assert.equal(capturedSessionId, "ses_oversized");
+  },
+);
 
 test("turns OpenCode JSONL into sanitized progress", () => {
   const readEvent = JSON.stringify({

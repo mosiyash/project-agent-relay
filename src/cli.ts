@@ -11,13 +11,14 @@ import {
   resolveAllowedProject,
   resolveProfileRecommendation,
 } from "./config.js";
-import { RelayError } from "./errors.js";
+import { isRunnerOutputLimitError, RelayError } from "./errors.js";
 import {
   checkOpenCodeIntegration,
   installOpenCodeSkill,
 } from "./opencode-skill.js";
 import {
   buildContinuationPrompt,
+  buildOversizedOutputRecoveryPrompt,
   buildReportRepairPrompt,
   buildResearchPrompt,
 } from "./prompt.js";
@@ -38,11 +39,60 @@ import type { RunRecord } from "./storage.js";
 import type {
   QueryProfile,
   ResearchReport,
+  Runner,
   RunnerProgressEvent,
+  RunnerRequest,
   RunnerType,
 } from "./types.js";
 
 const INITIAL_REPORT_MAX_BYTES = 32_768;
+const MAX_OUTPUT_RECOVERY_ATTEMPTS = 2;
+
+export function createOutputRecoveringRun(
+  runner: Runner,
+  getSessionId: () => string | undefined,
+  onRecovery?: (attempt: number) => void,
+): (request: RunnerRequest) => Promise<string> {
+  let recoveryAttempts = 0;
+  let deadline: number | undefined;
+  return async (request) => {
+    deadline ??= Date.now() + request.timeoutMs;
+    let nextRequest = {
+      ...request,
+      timeoutMs: Math.min(
+        request.timeoutMs,
+        Math.max(1, deadline - Date.now()),
+      ),
+    };
+    for (;;) {
+      try {
+        return await runner.run(nextRequest);
+      } catch (error) {
+        const sessionId = getSessionId();
+        if (
+          !isRunnerOutputLimitError(error) ||
+          !sessionId ||
+          recoveryAttempts >= MAX_OUTPUT_RECOVERY_ATTEMPTS
+        ) {
+          throw error;
+        }
+        const remainingMs = deadline - Date.now();
+        if (remainingMs <= 0) throw error;
+        recoveryAttempts += 1;
+        const attempt = recoveryAttempts as 1 | 2;
+        onRecovery?.(attempt);
+        nextRequest = {
+          ...request,
+          prompt: buildOversizedOutputRecoveryPrompt(request.profile, attempt),
+          maxSteps: 2,
+          timeoutMs: Math.min(request.timeoutMs, remainingMs),
+          disableTools: true,
+          sessionId,
+        };
+      }
+    }
+  };
+}
 
 interface AskOptions {
   project: string;
@@ -513,7 +563,18 @@ export async function main(args = process.argv.slice(2)): Promise<number> {
               process.stderr.write(`[${elapsed()}] ${event.message}\n`);
             }
           };
-    const output = await runner.run({
+    const runWithOutputRecovery = createOutputRecoveringRun(
+      runner,
+      () => runRecord?.sessionId,
+      (attempt) => {
+        if (followMode !== "none") {
+          process.stderr.write(
+            `[${elapsed()}] Output limit exceeded · requesting compact recovery ${attempt}/${MAX_OUTPUT_RECOVERY_ATTEMPTS}\n`,
+          );
+        }
+      },
+    );
+    const output = await runWithOutputRecovery({
       project,
       projectPath: realPath,
       prompt: continuation
@@ -557,7 +618,7 @@ export async function main(args = process.argv.slice(2)): Promise<number> {
           `[${elapsed()}] Invalid report JSON · requesting format-only correction\n`,
         );
       }
-      const repairedOutput = await runner.run({
+      const repairedOutput = await runWithOutputRecovery({
         project,
         projectPath: realPath,
         prompt: buildReportRepairPrompt(profile),

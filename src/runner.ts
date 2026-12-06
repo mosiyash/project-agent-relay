@@ -2,7 +2,12 @@ import { spawn } from "node:child_process";
 import path from "node:path";
 import { StringDecoder } from "node:string_decoder";
 import type { CapabilityResolution } from "opencode-capability-profiles";
-import { interruptedError, runnerError, timeoutError } from "./errors.js";
+import {
+  interruptedError,
+  runnerError,
+  runnerOutputLimitError,
+  timeoutError,
+} from "./errors.js";
 import type {
   QueryProfile,
   Runner,
@@ -154,6 +159,7 @@ export function buildOpenCodeConfig(
   profile: QueryProfile = "implementation",
   maxSteps?: number,
   recommendation?: CapabilityResolution,
+  disableTools = false,
 ): string {
   const dataHome =
     source.XDG_DATA_HOME ||
@@ -182,12 +188,14 @@ export function buildOpenCodeConfig(
         mode: "primary",
         steps:
           maxSteps ?? { answer: 6, implementation: 10, transfer: 14 }[profile],
-        permission: {
-          "*": "deny",
-          read: readRules,
-          glob: "allow",
-          grep: "allow",
-        },
+        permission: disableTools
+          ? { "*": "deny" }
+          : {
+              "*": "deny",
+              read: readRules,
+              glob: "allow",
+              grep: "allow",
+            },
       },
     },
   });
@@ -198,6 +206,7 @@ export function sanitizedEnvironment(
   profile: QueryProfile = "implementation",
   maxSteps?: number,
   recommendation?: CapabilityResolution,
+  disableTools = false,
 ): NodeJS.ProcessEnv {
   const allowed = [
     "PATH",
@@ -219,6 +228,7 @@ export function sanitizedEnvironment(
     profile,
     maxSteps,
     recommendation,
+    disableTools,
   );
   return environment;
 }
@@ -237,6 +247,7 @@ export class OpenCodeRunner implements Runner {
           request.profile,
           request.maxSteps,
           request.recommendation,
+          request.disableTools,
         ),
         shell: false,
         detached: process.platform !== "win32",
@@ -362,20 +373,26 @@ export class OpenCodeRunner implements Runner {
         );
       }
       child.stdout.on("data", (chunk: Buffer) => {
+        const remainingBytes = Math.max(
+          0,
+          request.maxOutputBytes - stdoutBytes,
+        );
         stdoutBytes += chunk.length;
-        if (stdoutBytes > request.maxOutputBytes)
-          terminate(
-            runnerError(
-              `runner output exceeds ${request.maxOutputBytes} bytes`,
-            ),
-          );
-        else {
-          stdout.push(chunk);
-          lineBuffer += decoder.write(chunk);
+        const accepted = chunk.subarray(0, remainingBytes);
+        if (accepted.length > 0) {
+          stdout.push(accepted);
+          lineBuffer += decoder.write(accepted);
           const lines = lineBuffer.split("\n");
           lineBuffer = lines.pop() || "";
           for (const line of lines) processLine(line);
         }
+        if (stdoutBytes > request.maxOutputBytes)
+          terminate(
+            runnerOutputLimitError(
+              `runner output exceeds ${request.maxOutputBytes} bytes`,
+              request.maxOutputBytes,
+            ),
+          );
       });
       child.stderr.on("data", (chunk: Buffer) => {
         stderrBytes += chunk.length;

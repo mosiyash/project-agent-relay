@@ -59,6 +59,7 @@ export interface RunnerRequest {
   profile: QueryProfile;
   maxSteps?: number;
   recommendation?: CapabilityResolution;
+  disableTools?: boolean;
   sessionId?: string;
   onSessionId?: (sessionId: string) => void;
   onProgress?: (event: RunnerProgressEvent) => void;

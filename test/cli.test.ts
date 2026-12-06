@@ -7,15 +7,36 @@ import test from "node:test";
 import { promisify } from "node:util";
 import { pathToFileURL } from "node:url";
 import {
+  createOutputRecoveringRun,
   isMainModule,
   parseArguments,
   parseRegisterArguments,
   parseResumeArguments,
   resolveCliProfileRecommendation,
 } from "../src/cli.js";
+import { runnerError, runnerOutputLimitError } from "../src/errors.js";
 import { installOpenCodeSkill } from "../src/opencode-skill.js";
+import type { Runner, RunnerRequest } from "../src/types.js";
 
 const execFileAsync = promisify(execFile);
+
+function recoveryRequest(): RunnerRequest {
+  return {
+    project: {
+      name: "crm",
+      aliases: [],
+      path: "/srv/crm",
+      runner: { type: "opencode" },
+      instructionPaths: [],
+    },
+    projectPath: "/srv/crm",
+    prompt: "original prompt",
+    timeoutMs: 1_000,
+    idleTimeoutMs: 1_000,
+    maxOutputBytes: 4_096,
+    profile: "implementation",
+  };
+}
 
 test("recognizes a globally linked CLI symlink as the main module", async () => {
   const directory = await mkdtemp(path.join(tmpdir(), "relay-cli-"));
@@ -194,4 +215,89 @@ test("parses a resumed follow-up with a newly selected profile", () => {
   ]);
   assert.equal(options.profile, "answer");
   assert.equal(options.follow, "compact");
+});
+
+test("recovers from oversized output twice in the captured session", async () => {
+  const requests: RunnerRequest[] = [];
+  let sessionId: string | undefined;
+  const runner: Runner = {
+    type: "opencode",
+    async run(request) {
+      requests.push(request);
+      if (requests.length === 1) {
+        sessionId = "ses_recovery";
+        throw runnerOutputLimitError("too large", request.maxOutputBytes);
+      }
+      if (requests.length === 2)
+        throw runnerOutputLimitError("still too large", request.maxOutputBytes);
+      return "recovered";
+    },
+  };
+  const attempts: number[] = [];
+  const run = createOutputRecoveringRun(
+    runner,
+    () => sessionId,
+    (attempt) => attempts.push(attempt),
+  );
+
+  assert.equal(await run(recoveryRequest()), "recovered");
+  assert.deepEqual(attempts, [1, 2]);
+  assert.equal(requests.length, 3);
+  assert.equal(requests[1]?.sessionId, "ses_recovery");
+  assert.equal(requests[2]?.sessionId, "ses_recovery");
+  assert.equal(requests[1]?.maxSteps, 2);
+  assert.equal(requests[1]?.disableTools, true);
+  assert.equal(requests[2]?.disableTools, true);
+  assert.match(requests[1]?.prompt || "", /at most 3 essential items/);
+  assert.match(requests[2]?.prompt || "", /at most 1 indispensable item/);
+});
+
+test("does not retry generic runner errors", async () => {
+  let calls = 0;
+  const failure = runnerError("runner exited");
+  const runner: Runner = {
+    type: "opencode",
+    async run() {
+      calls += 1;
+      throw failure;
+    },
+  };
+  const run = createOutputRecoveringRun(runner, () => "ses_existing");
+
+  await assert.rejects(run(recoveryRequest()), (error) => error === failure);
+  assert.equal(calls, 1);
+});
+
+test("stops after two oversized-output recovery attempts", async () => {
+  let calls = 0;
+  const runner: Runner = {
+    type: "opencode",
+    async run(request) {
+      calls += 1;
+      throw runnerOutputLimitError("too large", request.maxOutputBytes);
+    },
+  };
+  const run = createOutputRecoveringRun(runner, () => "ses_existing");
+
+  await assert.rejects(run(recoveryRequest()), /too large/);
+  assert.equal(calls, 3);
+});
+
+test("shares the two-attempt budget across separate runner phases", async () => {
+  let calls = 0;
+  const runner: Runner = {
+    type: "opencode",
+    async run(request) {
+      calls += 1;
+      if (calls === 1 || calls === 3 || calls === 5)
+        throw runnerOutputLimitError("too large", request.maxOutputBytes);
+      return `recovered-${calls}`;
+    },
+  };
+  const run = createOutputRecoveringRun(runner, () => "ses_existing");
+
+  assert.equal(await run(recoveryRequest()), "recovered-2");
+  assert.equal(await run(recoveryRequest()), "recovered-4");
+  await assert.rejects(run(recoveryRequest()), /too large/);
+  assert.equal(calls, 5);
 });
